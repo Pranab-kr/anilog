@@ -36,9 +36,11 @@ export function AniListConnectButton() {
 
   const handleDisconnect = async () => {
     setDisconnecting(true);
-    await disconnect();
+    const disconnected = await disconnect();
     setDisconnecting(false);
-    setOpen(false);
+    if (disconnected) {
+      setOpen(false);
+    }
   };
 
   if (!configured) return null;

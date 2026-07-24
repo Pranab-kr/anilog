@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useCallback } from "react";
+import useSWR from "swr";
 import {
   getAniListConnection,
   checkAniListConfigured,
@@ -9,41 +10,80 @@ import {
 } from "@/actions/anilist";
 import { toast } from "sonner";
 
-/** Client hook for AniList connection state. */
-export function useAniList() {
-  const [connection, setConnection] = useState<AniListConnection | null>(null);
-  const [configured, setConfigured] = useState<boolean>(false);
-  const [loading, setLoading] = useState(true);
+interface AniListState {
+  connection: AniListConnection;
+  configured: boolean;
+}
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    const [connResult, configured] = await Promise.all([
-      getAniListConnection(),
-      checkAniListConfigured(),
-    ]);
-    if (connResult.success && connResult.data) setConnection(connResult.data);
-    setConfigured(configured);
-    setLoading(false);
-  }, []);
+const ANILIST_CONNECTION_KEY = "anilist-connection";
+const DISCONNECTED_CONNECTION: AniListConnection = {
+  connected: false,
+  username: null,
+  anilistUserId: null,
+};
 
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+async function fetchAniListState(): Promise<AniListState> {
+  const [connectionResult, configured] = await Promise.all([
+    getAniListConnection(),
+    checkAniListConfigured(),
+  ]);
 
-  const disconnect = useCallback(async () => {
-    const result = await disconnectAniList();
-    if (result.success) {
-      toast.success("AniList disconnected");
-      setConnection({ connected: false, username: null, anilistUserId: null });
-    } else {
-      toast.error(result.error ?? "Failed to disconnect");
-    }
-  }, []);
+  if (!connectionResult.success || !connectionResult.data) {
+    throw new Error(
+      connectionResult.error ?? "Failed to get AniList connection",
+    );
+  }
 
   return {
-    connection,
+    connection: connectionResult.data,
     configured,
-    loading,
+  };
+}
+
+/** Client hook for AniList connection state. */
+export function useAniList() {
+  const { data, isLoading, isValidating, mutate } = useSWR(
+    ANILIST_CONNECTION_KEY,
+    fetchAniListState,
+    {
+      revalidateOnFocus: false,
+      shouldRetryOnError: false,
+    },
+  );
+
+  const refresh = useCallback(async () => {
+    await mutate();
+  }, [mutate]);
+
+  const disconnect = useCallback(async () => {
+    try {
+      const result = await disconnectAniList();
+      if (!result.success) {
+        toast.error(result.error ?? "Failed to disconnect");
+        return false;
+      }
+
+      await mutate(
+        (current) => ({
+          connection: DISCONNECTED_CONNECTION,
+          configured: current?.configured ?? false,
+        }),
+        { revalidate: false },
+      );
+      toast.success("AniList disconnected");
+      return true;
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to disconnect",
+      );
+      return false;
+    }
+  }, [mutate]);
+
+  return {
+    connection: data?.connection ?? null,
+    configured: data?.configured ?? false,
+    loading: isLoading || isValidating,
     refresh,
     disconnect,
   };
