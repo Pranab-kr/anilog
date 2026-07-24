@@ -70,6 +70,8 @@ export const media = pgTable("media", {
 
   progress: integer("progress").default(0).notNull(), // watched/read count
 
+  rewatchCount: integer("rewatch_count").default(0).notNull(),
+
   total: integer("total"), // total episodes / chapters (nullable)
 
   notes: text("notes"), // optional personal notes

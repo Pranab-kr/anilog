@@ -75,6 +75,7 @@ export const syncMediaToAniList = inngest.createFunction(
             mediaId: row.mediaRow.anilistMediaId as number,
             status: localStatusToAnilist(row.mediaRow.status as MediaStatus),
             progress: row.mediaRow.progress,
+            repeat: row.mediaRow.rewatchCount,
             score: row.mediaRow.rating ?? undefined,
             notes: row.mediaRow.notes ?? undefined,
           },

@@ -4,7 +4,7 @@ export default function ExploreLoading() {
       {/* Header skeleton */}
       <div className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur-md h-14" />
 
-      <div className="container mx-auto px-3 sm:px-4 py-6 sm:py-8 pb-28">
+      <div className="container mx-auto px-3 py-6 pb-10 sm:px-4 sm:py-8">
         <div className="flex gap-6">
           {/* Sidebar skeleton (desktop) */}
           <div className="hidden lg:flex flex-col w-52 shrink-0 gap-2">

@@ -1,0 +1,1 @@
+ALTER TABLE "media" ADD COLUMN "rewatch_count" integer DEFAULT 0 NOT NULL;

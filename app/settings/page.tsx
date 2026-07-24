@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SettingsForm } from "@/components/settings-form";
+import { HeaderActions } from "@/components/header-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { auth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -37,19 +38,20 @@ export default async function SettingsPage() {
 						>
 							<ArrowLeft className="size-4" />
 						</Link>
-						<h1 className="text-lg font-bold tracking-tight">Settings</h1>
+						<h1 className="hidden text-lg font-bold tracking-tight sm:block">Settings</h1>
 					</div>
 
 					{/* Right side */}
 					<div className="flex items-center gap-1 sm:gap-2 min-w-0">
-						<div className="hidden sm:block text-sm text-muted-foreground truncate max-w-[120px]">
+						<HeaderActions />
+						<div className="hidden xl:block text-sm text-muted-foreground truncate max-w-[120px]">
 							{session.user.name}
 						</div>
 					</div>
 				</div>
 			</header>
 
-			<main className="container mx-auto px-3 sm:px-4 py-6 sm:py-8 pb-28">
+			<main className="container mx-auto px-3 py-6 pb-10 sm:px-4 sm:py-8">
 				<SettingsForm />
 			</main>
 		</div>

@@ -87,7 +87,7 @@ function ResultCard({
   return (
     <div
       className={cn(
-        "group flex items-center gap-3 rounded-xl border p-3 transition-all duration-200",
+        "group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg border p-3 transition-all duration-200",
         "hover:border-primary/40 hover:bg-primary/5 cursor-pointer",
         added && "border-green-500/40 bg-green-500/5",
       )}
@@ -115,13 +115,15 @@ function ResultCard({
 
       {/* Info */}
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium leading-tight line-clamp-2 break-words">{title}</p>
+        <p className="min-w-0 overflow-hidden text-sm font-medium leading-tight line-clamp-2 [overflow-wrap:anywhere]">
+          {title}
+        </p>
         {result.title.romaji && result.title.romaji !== title && (
           <p className="truncate text-xs text-muted-foreground">
             {result.title.romaji}
           </p>
         )}
-        <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span className="rounded-md bg-muted px-1.5 py-0.5 capitalize">
             {result.type?.toLowerCase()}
           </span>
@@ -146,7 +148,7 @@ function ResultCard({
             <Loader2 className="size-4 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="flex size-8 items-center justify-center rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
+          <div className="flex size-8 items-center justify-center rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
             <Plus className="size-4" />
           </div>
         )}
@@ -171,7 +173,7 @@ function ModalContent({
   prefillCover?: string | null;
   prefillEpisodes?: number;
 }) {
-  const { fetchMedia } = useMediaStore();
+  const fetchMedia = useMediaStore((state) => state.fetchMedia);
 
   // Search mode state
   const [tab, setTab] = useState<TabType>(defaultType === "manga" ? "MANGA" : "ANIME");
@@ -186,6 +188,7 @@ function ModalContent({
   const [existingItem, setExistingItem] = useState<MediaItem | null | undefined>(undefined);
   const [status, setStatus] = useState<MediaStatus>("plan");
   const [progress, setProgress] = useState(0);
+  const [rewatchCount, setRewatchCount] = useState(0);
   const [rating, setRating] = useState("");
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -200,6 +203,7 @@ function ModalContent({
           setExistingItem(res.data);
           setStatus(res.data.status);
           setProgress(res.data.progress);
+          setRewatchCount(res.data.rewatchCount);
           setRating(res.data.rating != null ? String(res.data.rating) : "");
           setNotes(res.data.notes || "");
         } else {
@@ -309,6 +313,8 @@ function ModalContent({
         type: existingItem.type,
         status,
         progress,
+        rewatchCount:
+          rewatchCount === existingItem.rewatchCount ? undefined : rewatchCount,
         total: existingItem.total,
         rating: parsedRating,
         coverImage: existingItem.coverImage,
@@ -330,7 +336,9 @@ function ModalContent({
         status,
         progress,
         total: prefillEpisodes || null,
+        rating: parsedRating,
         coverImage: prefillCover,
+        notes: notes.trim() || null,
         anilistMediaId: prefillAnilistId,
       });
       setIsSubmitting(false);
@@ -375,13 +383,16 @@ function ModalContent({
     const progressLabel = defaultType === "anime" ? "Episodes" : "Chapters";
 
     return (
-      <form onSubmit={handleSaveDirect} className="flex flex-col gap-0">
-        <DialogHeader className="px-5 pt-5 pb-4 border-b">
-          <DialogTitle className="flex items-center gap-2 text-base min-w-0">
+      <form
+        onSubmit={handleSaveDirect}
+        className="flex max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-y-auto"
+      >
+        <DialogHeader className="min-w-0 border-b px-4 pb-4 pt-5 pr-12 sm:px-5 sm:pr-12">
+          <DialogTitle className="flex min-w-0 items-center gap-2 text-base">
             <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10">
               {defaultType === "manga" ? <BookOpen className="size-4 text-primary" /> : <Tv className="size-4 text-primary" />}
             </div>
-            <span className="truncate">
+            <span className="min-w-0 overflow-hidden line-clamp-2 [overflow-wrap:anywhere]">
               {existingItem ? `Edit ${prefillTitle}` : `Add ${prefillTitle}`}
             </span>
           </DialogTitle>
@@ -389,7 +400,7 @@ function ModalContent({
 
         {/* Cover Image & Info Display */}
         {prefillCover && (
-          <div className="flex gap-4 items-start rounded-lg border bg-muted/20 p-3 mx-5 mt-4">
+          <div className="mx-4 mt-4 flex min-w-0 items-start gap-3 rounded-lg border bg-muted/20 p-3 sm:mx-5 sm:gap-4">
             <div className="relative aspect-[2/3] w-16 overflow-hidden rounded-md border shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -398,16 +409,18 @@ function ModalContent({
                 className="h-full w-full object-cover"
               />
             </div>
-            <div className="space-y-1">
+            <div className="min-w-0 flex-1 space-y-1">
               <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {defaultType} Details
               </div>
-              <div className="text-sm font-semibold">{prefillTitle}</div>
+              <div className="overflow-hidden text-sm font-semibold line-clamp-3 [overflow-wrap:anywhere]">
+                {prefillTitle}
+              </div>
             </div>
           </div>
         )}
 
-        <div className="grid gap-4 px-5 mt-4">
+        <div className="mt-4 grid gap-4 px-4 sm:px-5">
           {/* Status */}
           <div className="space-y-2">
             <Label htmlFor="add-status">Status</Label>
@@ -427,7 +440,7 @@ function ModalContent({
           {/* Progress */}
           <div className="space-y-2">
             <Label>{progressLabel}</Label>
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
               <Input
                 id="add-progress"
                 type="number"
@@ -449,6 +462,25 @@ function ModalContent({
               />
             </div>
           </div>
+
+          {existingItem && (
+            <div className="space-y-2">
+              <Label htmlFor="add-rewatch-count">
+                {defaultType === "anime" ? "Rewatch count" : "Reread count"}
+              </Label>
+              <Input
+                id="add-rewatch-count"
+                type="number"
+                value={rewatchCount}
+                onChange={(event) =>
+                  setRewatchCount(Math.max(0, Number(event.target.value)))
+                }
+                min={0}
+                className="text-xs"
+                disabled={isSubmitting}
+              />
+            </div>
+          )}
 
           {/* Rating */}
           <div className="space-y-2">
@@ -490,14 +522,14 @@ function ModalContent({
           </div>
         </div>
 
-        <div className="border-t px-5 py-3 flex items-center justify-between bg-muted/30 mt-5">
+        <div className="mt-5 grid grid-cols-2 gap-2 border-t bg-muted/30 px-4 py-3 sm:flex sm:items-center sm:justify-between sm:px-5">
           {existingItem ? (
             <Button
               type="button"
               variant="destructive"
               onClick={handleDeleteDirect}
               disabled={isSubmitting}
-              className="gap-1.5 text-xs mr-auto shrink-0"
+              className="col-span-2 w-full gap-1.5 text-xs sm:col-span-1 sm:mr-auto sm:w-auto"
             >
               <Trash2 className="size-3.5" />
               Delete
@@ -505,7 +537,7 @@ function ModalContent({
           ) : (
             <div />
           )}
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-1 sm:ml-auto sm:flex sm:items-center">
             <Button
               type="button"
               variant="outline"
@@ -531,7 +563,7 @@ function ModalContent({
 
   return (
     <div className="flex flex-col gap-0">
-      <DialogHeader className="px-5 pt-5 pb-4 border-b">
+      <DialogHeader className="border-b px-4 pb-4 pt-5 pr-12 sm:px-5 sm:pr-12">
         <DialogTitle className="flex items-center gap-2 text-base min-w-0">
           <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10">
             <Search className="size-4 text-primary" />
@@ -541,7 +573,7 @@ function ModalContent({
       </DialogHeader>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 px-5 pt-4 pb-2">
+      <div className="flex items-center gap-1 px-4 pb-2 pt-4 sm:px-5">
         {(["ANIME", "MANGA"] as TabType[]).map((t) => (
           <button
             key={t}
@@ -560,8 +592,8 @@ function ModalContent({
       </div>
 
       {/* Search input */}
-      <div className="relative px-5 pb-3">
-        <Search className="absolute left-8 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+      <div className="relative px-4 pb-3 sm:px-5">
+        <Search className="absolute left-7 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none sm:left-8" />
         <Input
           ref={inputRef}
           placeholder={`Search ${tab === "ANIME" ? "anime" : "manga"} on AniList…`}
@@ -572,7 +604,7 @@ function ModalContent({
         {query && (
           <button
             onClick={handleClear}
-            className="absolute right-8 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground transition-colors"
+            className="absolute right-7 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground transition-colors sm:right-8"
           >
             <X className="size-3.5" />
           </button>
@@ -580,7 +612,7 @@ function ModalContent({
       </div>
 
       {/* Results */}
-      <div className="min-h-[220px] max-h-[400px] overflow-y-auto px-5 pb-5">
+      <div className="min-h-[220px] max-h-[min(400px,55dvh)] overflow-y-auto px-4 pb-5 sm:px-5">
         {searching && (
           <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-2">
             <Loader2 className="size-6 animate-spin text-primary" />
@@ -629,7 +661,7 @@ function ModalContent({
 
       {/* Footer */}
       {addedIds.size > 0 && (
-        <div className="border-t px-5 py-3 flex items-center justify-between bg-muted/30">
+        <div className="flex items-center justify-between gap-3 border-t bg-muted/30 px-4 py-3 sm:px-5">
           <p className="text-xs text-muted-foreground">
             <span className="text-green-600 font-medium">{addedIds.size}</span>{" "}
             {addedIds.size === 1 ? "entry" : "entries"} added to your list
@@ -655,7 +687,7 @@ export function AddMediaModal({
 }: AddMediaModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[540px] p-0 gap-0 overflow-hidden">
+      <DialogContent className="max-h-[calc(100dvh-1rem)] gap-0 overflow-hidden p-0 sm:max-w-[540px]">
         {/* key=String(open) remounts ModalContent fresh every time modal opens,
             giving us clean state without setState-in-effect */}
         <ModalContent

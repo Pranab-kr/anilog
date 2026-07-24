@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight, Loader2, AlertCircle, Clock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, AlertCircle, Clock, ListPlus } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { getAiringSchedule } from "@/actions/explore";
@@ -71,13 +71,13 @@ export function AiringCalendar() {
   return (
     <div className="space-y-4">
       {/* Header — week navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-xl font-bold">Calendar</h2>
-        <div className="flex items-center gap-1">
+        <div className="flex w-full items-center justify-between gap-1 sm:w-auto">
           <Button variant="ghost" size="icon" onClick={() => setWeekOffset((w) => w - 1)} className="h-8 w-8">
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="text-sm text-muted-foreground min-w-[160px] text-center">
+          <span className="min-w-0 flex-1 text-center text-sm text-muted-foreground sm:min-w-[160px]">
             {format(weekStart, "MMM d")} – {format(addDays(weekStart, 6), "MMM d, yyyy")}
           </span>
           <Button variant="ghost" size="icon" onClick={() => setWeekOffset((w) => w + 1)} className="h-8 w-8">
@@ -158,13 +158,27 @@ export function AiringCalendar() {
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+                  <button
+                    type="button"
+                    aria-label={`Add or edit ${title}`}
+                    title="Add or edit list entry"
+                    className="absolute right-1.5 top-1.5 z-10 flex size-8 items-center justify-center rounded-full bg-black/75 text-white shadow-md backdrop-blur-sm md:hidden"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setSelectedItem(item);
+                    }}
+                  >
+                    <ListPlus className="size-4" />
+                  </button>
                   <div className="absolute bottom-1.5 left-1.5 right-1.5 text-white">
                     <p className="text-[10px] font-semibold">Ep {item.episode}</p>
                     <p className="text-[10px] opacity-80">{formatTime(item.airingAt)}</p>
                   </div>
                 </div>
-                <div className="p-1.5">
-                  <p className="text-[11px] font-medium line-clamp-2 leading-tight break-words">{title}</p>
+                <div className="min-w-0 p-1.5">
+                  <p className="min-w-0 overflow-hidden text-[11px] font-medium leading-tight line-clamp-2 [overflow-wrap:anywhere]">
+                    {title}
+                  </p>
                   <p className="text-[10px] text-muted-foreground mt-0.5">{formatTimeUntil(item.timeUntilAiring)}</p>
                 </div>
               </div>

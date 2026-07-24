@@ -22,6 +22,7 @@ interface NormalizedAniListEntry {
   type: "anime" | "manga";
   status: "watching" | "rewatching" | "completed" | "paused" | "dropped" | "plan";
   progress: number;
+  rewatchCount: number;
   total: number | null;
   rating: number | null;
   coverImage: string | null;
@@ -88,6 +89,7 @@ export async function importForAniListUser(
             type: anilistTypeToLocal(entry.media.type),
             status: anilistStatusToLocal(entry.status),
             progress: entry.progress,
+            rewatchCount: entry.repeat ?? 0,
             total: pickTotal(entry),
             rating: entry.score > 0 ? entry.score : null,
             coverImage: pickCover(entry.media),
@@ -196,6 +198,7 @@ async function importEntriesForType(
           type: entry.type,
           status: entry.status,
           progress: entry.progress,
+          rewatchCount: entry.rewatchCount,
           total: entry.total,
           rating: entry.rating,
           coverImage: entry.coverImage,
@@ -221,6 +224,7 @@ async function importEntriesForType(
           type: entry.type,
           status: entry.status,
           progress: entry.progress,
+          rewatchCount: entry.rewatchCount,
           total: entry.total ?? manualEntry.total,
           rating: entry.rating,
           coverImage: entry.coverImage || manualEntry.coverImage,
@@ -242,6 +246,7 @@ async function importEntriesForType(
       type: entry.type,
       status: entry.status,
       progress: entry.progress,
+      rewatchCount: entry.rewatchCount,
       total: entry.total,
       rating: entry.rating,
       coverImage: entry.coverImage,

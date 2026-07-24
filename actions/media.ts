@@ -4,9 +4,10 @@ import { db } from "@/lib/db";
 import { media } from "@/schema/media-schema";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { and, asc, desc, eq, ilike, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, sql, type SQL } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { sendInngestEvent } from "@/lib/inngest/client";
+import { anilistFetch } from "@/lib/anilist/client";
 
 // Types
 export type MediaType = "anime" | "manga";
@@ -20,6 +21,7 @@ export interface CreateMediaInput {
   status?: MediaStatus;
   coverImage?: string | null;
   progress?: number;
+  rewatchCount?: number;
   total?: number | null;
   rating?: number | null;
   notes?: string | null;
@@ -33,6 +35,7 @@ export interface MediaItem {
   status: MediaStatus;
   coverImage: string | null;
   progress: number;
+  rewatchCount: number;
   total: number | null;
   rating: number | null; // 0.0–10.0
   notes: string | null;
@@ -54,6 +57,7 @@ export interface UpdateMediaInput {
   status?: MediaStatus;
   coverImage?: string | null;
   progress?: number;
+  rewatchCount?: number;
   total?: number | null;
   rating?: number | null; // 0.0–10.0
   notes?: string | null;
@@ -74,6 +78,13 @@ export interface MediaPage {
   page: number;
   pageSize: number;
   totalPages: number;
+}
+
+export interface MediaAiringInfo {
+  status: string | null;
+  episodes: number | null;
+  nextEpisode: number | null;
+  airingAt: number | null;
 }
 
 // Helper to get current user
@@ -157,6 +168,7 @@ export async function createMedia(input: CreateMediaInput): Promise<{ success: b
         status: input.status ?? "plan",
         coverImage: input.coverImage ?? null,
         progress: input.progress ?? 0,
+        rewatchCount: Math.max(0, input.rewatchCount ?? 0),
         total: input.total ?? null,
         rating: input.rating ?? null,
         notes: input.notes ?? null,
@@ -221,7 +233,9 @@ export async function getMediaPage(input: MediaPageInput = {}): Promise<{
         case "score":     return [sql`${media.rating} DESC NULLS LAST`, desc(media.updatedAt)];
         case "progress":  return [desc(media.progress), desc(media.updatedAt)];
         case "createdAt": return [desc(media.createdAt)];
-        // "Last Updated": prefer AniList's own per-entry timestamp; fall back to local updatedAt
+        // Imported entries use AniList's timestamp; manual entries fall back to
+        // the local timestamp. Local edits mirror their time into
+        // anilistUpdatedAt below so this order is correct immediately.
         default:          return [
           sql`COALESCE(${media.anilistUpdatedAt}, ${media.updatedAt}) DESC`,
           desc(media.createdAt),
@@ -327,8 +341,9 @@ export async function updateMedia(input: UpdateMediaInput): Promise<{ success: b
       }
     }
 
+    const updatedAt = new Date();
     const updateData: Partial<typeof media.$inferInsert> = {
-      updatedAt: new Date(),
+      updatedAt,
     };
 
     if (input.title !== undefined) updateData.title = input.title;
@@ -339,9 +354,26 @@ export async function updateMedia(input: UpdateMediaInput): Promise<{ success: b
     if (input.total !== undefined) updateData.total = input.total;
     if (input.rating !== undefined) updateData.rating = input.rating;
     if (input.notes !== undefined) updateData.notes = input.notes;
+
+    const nextStatus = input.status ?? (existing.status as MediaStatus);
+    const nextProgress = input.progress ?? existing.progress;
+    const nextTotal = input.total === undefined ? existing.total : input.total;
+    const completesRewatch =
+      existing.status === "rewatching" &&
+      nextStatus === "completed" &&
+      nextTotal !== null &&
+      nextProgress >= nextTotal;
+
+    if (input.rewatchCount !== undefined) {
+      updateData.rewatchCount = Math.max(0, input.rewatchCount);
+    } else if (completesRewatch) {
+      updateData.rewatchCount = existing.rewatchCount + 1;
+    }
+
     if (existing.anilistMediaId) {
       updateData.anilistSyncStatus = "pending";
       updateData.anilistSyncError = null;
+      updateData.anilistUpdatedAt = updatedAt;
     }
 
     const [updatedMedia] = await db
@@ -401,14 +433,26 @@ export async function updateMediaProgress(
       newStatus = "watching";
     }
 
+    const updatedAt = new Date();
+    const completesRewatch =
+      existing.status === "rewatching" &&
+      existing.total !== null &&
+      existing.progress < existing.total &&
+      progress >= existing.total;
     const [updatedMedia] = await db
       .update(media)
       .set({
         progress: Math.max(0, progress),
         status: newStatus,
+        rewatchCount: completesRewatch
+          ? existing.rewatchCount + 1
+          : existing.rewatchCount,
         anilistSyncStatus: existing.anilistMediaId ? "pending" : existing.anilistSyncStatus,
         anilistSyncError: existing.anilistMediaId ? null : existing.anilistSyncError,
-        updatedAt: new Date(),
+        anilistUpdatedAt: existing.anilistMediaId
+          ? updatedAt
+          : existing.anilistUpdatedAt,
+        updatedAt,
       })
       .where(and(eq(media.id, id), eq(media.userId, user.id)))
       .returning();
@@ -512,6 +556,96 @@ export async function deleteAllMedia(): Promise<{
   }
 }
 
+/** Fetch current airing data for linked anime visible on the user's list page. */
+export async function getMediaAiringInfo(
+  anilistMediaIds: number[],
+): Promise<{
+  success: boolean;
+  data?: Record<number, MediaAiringInfo>;
+  error?: string;
+}> {
+  try {
+    const user = await getCurrentUser();
+    const requestedIds = [
+      ...new Set(
+        anilistMediaIds.filter(
+          (id) => Number.isInteger(id) && id > 0,
+        ),
+      ),
+    ].slice(0, 50);
+
+    if (requestedIds.length === 0) {
+      return { success: true, data: {} };
+    }
+
+    const ownedRows = await db
+      .select({ anilistMediaId: media.anilistMediaId })
+      .from(media)
+      .where(
+        and(
+          eq(media.userId, user.id),
+          eq(media.type, "anime"),
+          inArray(media.anilistMediaId, requestedIds),
+        ),
+      );
+
+    const ownedIds = ownedRows.flatMap((row) =>
+      row.anilistMediaId === null ? [] : [row.anilistMediaId],
+    );
+
+    if (ownedIds.length === 0) {
+      return { success: true, data: {} };
+    }
+
+    const data = await anilistFetch<{
+      Page: {
+        media: Array<{
+          id: number;
+          status: string | null;
+          episodes: number | null;
+          nextAiringEpisode: {
+            episode: number;
+            airingAt: number;
+          } | null;
+        }>;
+      };
+    }>(
+      `query ($ids: [Int], $perPage: Int!) {
+        Page(page: 1, perPage: $perPage) {
+          media(id_in: $ids, type: ANIME) {
+            id
+            status
+            episodes
+            nextAiringEpisode {
+              episode
+              airingAt
+            }
+          }
+        }
+      }`,
+      { ids: ownedIds, perPage: ownedIds.length },
+    );
+
+    const mapping: Record<number, MediaAiringInfo> = {};
+    for (const item of data.Page.media) {
+      mapping[item.id] = {
+        status: item.status,
+        episodes: item.episodes,
+        nextEpisode: item.nextAiringEpisode?.episode ?? null,
+        airingAt: item.nextAiringEpisode?.airingAt ?? null,
+      };
+    }
+
+    return { success: true, data: mapping };
+  } catch (error) {
+    return {
+      success: false,
+      error:
+        error instanceof Error ? error.message : "Failed to get airing information",
+    };
+  }
+}
+
 /** Fetch all AniList Media IDs and their watch status for the current user. */
 export async function getUserMediaStatuses(): Promise<{
   success: boolean;
@@ -573,5 +707,3 @@ export async function getMediaByAnilistId(anilistMediaId: number): Promise<{
     };
   }
 }
-
-

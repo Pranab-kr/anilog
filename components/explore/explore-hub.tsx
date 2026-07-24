@@ -79,6 +79,27 @@ const NAV_SECTIONS: NavSection[] = [
   { id: "manga-publishing", label: "Publishing", icon: <Radio className="h-5 w-5" />, group: "manga" },
 ];
 
+// Stable function references prevent list browsers from refetching when a
+// server action rerenders the Explore client tree.
+const fetchTopAnime = (page: number, perPage: number) =>
+  getTopMedia("ANIME", "SCORE_DESC", page, perPage);
+const fetchPopularAnime = (page: number, perPage: number) =>
+  getTopMedia("ANIME", "POPULARITY_DESC", page, perPage);
+const fetchUpcomingAnime = (page: number, perPage: number) =>
+  getUpcomingAnime(page, perPage);
+const fetchAiringAnime = (page: number, perPage: number) =>
+  getAiringAnime(page, perPage);
+const fetchTopMovies = (page: number, perPage: number) =>
+  getTopMovies(page, perPage);
+const fetchTopManga = (page: number, perPage: number) =>
+  getTopMedia("MANGA", "SCORE_DESC", page, perPage);
+const fetchPopularManga = (page: number, perPage: number) =>
+  getTopMedia("MANGA", "POPULARITY_DESC", page, perPage);
+const fetchUpcomingManga = (page: number, perPage: number) =>
+  getUpcomingManga(page, perPage);
+const fetchPublishingManga = (page: number, perPage: number) =>
+  getPublishingManga(page, perPage);
+
 /* ================================================================
    Main hub
    ================================================================ */
@@ -90,9 +111,10 @@ export function ExploreHub() {
   const desktopActive: SectionId = active ?? "search";
 
   /* ── Nav button (desktop sidebar) ── */
-  function NavButton({ section }: { section: NavSection }) {
+  function renderNavButton(section: NavSection) {
     return (
       <button
+        key={section.id}
         id={`explore-nav-${section.id}`}
         onClick={() => setActive(section.id)}
         className={cn(
@@ -109,13 +131,14 @@ export function ExploreHub() {
   }
 
   /* ── Mobile hub grid (mirrors mobile app's explore screen) ── */
-  function MobileGrid() {
+  function renderMobileGrid() {
     const animeItems = NAV_SECTIONS.filter((s) => s.group === "anime");
     const mangaItems = NAV_SECTIONS.filter((s) => s.group === "manga");
 
-    function GridButton({ section }: { section: NavSection }) {
+    function renderGridButton(section: NavSection) {
       return (
         <button
+          key={section.id}
           id={`explore-grid-${section.id}`}
           onClick={() => setActive(section.id)}
           className="flex items-center justify-between px-3 py-3 rounded-xl border border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5 transition-all text-sm font-medium text-left"
@@ -148,7 +171,7 @@ export function ExploreHub() {
             <h2 className="text-lg font-bold">Anime</h2>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {animeItems.map((s) => <GridButton key={s.id} section={s} />)}
+            {animeItems.map(renderGridButton)}
           </div>
         </div>
 
@@ -159,7 +182,7 @@ export function ExploreHub() {
             <h2 className="text-lg font-bold">Manga</h2>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {mangaItems.map((s) => <GridButton key={s.id} section={s} />)}
+            {mangaItems.map(renderGridButton)}
           </div>
         </div>
       </div>
@@ -172,13 +195,13 @@ export function ExploreHub() {
       case "search":
         return <ExploreSearch />;
       case "anime-top100":
-        return <ListBrowser title="Top 100 Anime" fetchFn={(p, pp) => getTopMedia("ANIME", "SCORE_DESC", p, pp)} />;
+        return <ListBrowser title="Top 100 Anime" fetchFn={fetchTopAnime} />;
       case "anime-popular":
-        return <ListBrowser title="Most Popular Anime" fetchFn={(p, pp) => getTopMedia("ANIME", "POPULARITY_DESC", p, pp)} />;
+        return <ListBrowser title="Most Popular Anime" fetchFn={fetchPopularAnime} />;
       case "anime-upcoming":
-        return <ListBrowser title="Upcoming Anime" fetchFn={(p, pp) => getUpcomingAnime(p, pp)} />;
+        return <ListBrowser title="Upcoming Anime" fetchFn={fetchUpcomingAnime} />;
       case "anime-airing":
-        return <ListBrowser title="Currently Airing" fetchFn={(p, pp) => getAiringAnime(p, pp)} />;
+        return <ListBrowser title="Currently Airing" fetchFn={fetchAiringAnime} />;
       case "anime-spring":
         return <SeasonBrowser key="spring" initialSeason="SPRING" />;
       case "anime-summer":
@@ -188,17 +211,17 @@ export function ExploreHub() {
       case "anime-winter":
         return <SeasonBrowser key="winter" initialSeason="WINTER" />;
       case "anime-movies":
-        return <ListBrowser title="Top Movies" fetchFn={(p, pp) => getTopMovies(p, pp)} />;
+        return <ListBrowser title="Top Movies" fetchFn={fetchTopMovies} />;
       case "anime-calendar":
         return <AiringCalendar />;
       case "manga-top100":
-        return <ListBrowser title="Top 100 Manga" mediaType="manga" fetchFn={(p, pp) => getTopMedia("MANGA", "SCORE_DESC", p, pp)} />;
+        return <ListBrowser title="Top 100 Manga" mediaType="manga" fetchFn={fetchTopManga} />;
       case "manga-popular":
-        return <ListBrowser title="Most Popular Manga" mediaType="manga" fetchFn={(p, pp) => getTopMedia("MANGA", "POPULARITY_DESC", p, pp)} />;
+        return <ListBrowser title="Most Popular Manga" mediaType="manga" fetchFn={fetchPopularManga} />;
       case "manga-upcoming":
-        return <ListBrowser title="Upcoming Manga" mediaType="manga" fetchFn={(p, pp) => getUpcomingManga(p, pp)} />;
+        return <ListBrowser title="Upcoming Manga" mediaType="manga" fetchFn={fetchUpcomingManga} />;
       case "manga-publishing":
-        return <ListBrowser title="Currently Publishing" mediaType="manga" fetchFn={(p, pp) => getPublishingManga(p, pp)} />;
+        return <ListBrowser title="Currently Publishing" mediaType="manga" fetchFn={fetchPublishingManga} />;
       default:
         return null;
     }
@@ -212,14 +235,14 @@ export function ExploreHub() {
       {/* ── Desktop sidebar ── */}
       <aside className="hidden lg:flex flex-col w-52 shrink-0">
         <div className="sticky top-20 space-y-4">
-          <NavButton section={NAV_SECTIONS[0]} />
+          {renderNavButton(NAV_SECTIONS[0])}
 
           <div>
             <div className="flex items-center gap-2 px-3 mb-1">
               <Tv className="h-4 w-4 text-muted-foreground" />
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Anime</p>
             </div>
-            {animeSections.map((s) => <NavButton key={s.id} section={s} />)}
+            {animeSections.map(renderNavButton)}
           </div>
 
           <div>
@@ -227,7 +250,7 @@ export function ExploreHub() {
               <BookOpen className="h-4 w-4 text-muted-foreground" />
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Manga</p>
             </div>
-            {mangaSections.map((s) => <NavButton key={s.id} section={s} />)}
+            {mangaSections.map(renderNavButton)}
           </div>
         </div>
       </aside>
@@ -238,7 +261,7 @@ export function ExploreHub() {
         {/* Mobile: null → show hub grid; non-null → show section with back button */}
         <div className="lg:hidden">
           {active === null ? (
-            <MobileGrid />
+            renderMobileGrid()
           ) : (
             <div className="space-y-4">
               <button

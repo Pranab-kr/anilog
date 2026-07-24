@@ -12,6 +12,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { useMediaAiringInfo } from "@/hooks/use-media-airing-info";
 import {
 	Pagination,
 	PaginationContent,
@@ -129,6 +130,13 @@ export function MediaList() {
 	} = useMediaStore();
 
 	const pageItems = getFilteredMedia();
+	const { airingInfo } = useMediaAiringInfo(
+		pageItems.flatMap((item) =>
+			item.type === "anime" && item.anilistMediaId !== null
+				? [item.anilistMediaId]
+				: [],
+		),
+	);
 
 	const getFilterLabel = (filter: FilterStatus): string => {
 		if (filter === "All") return "All";
@@ -234,10 +242,18 @@ export function MediaList() {
 					</div>
 
 					{/* ── Grid ── */}
-					<div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-6">
-						{pageItems.map((item) => (
-							<MediaCard key={item.id} item={item} />
-						))}
+						<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+							{pageItems.map((item) => (
+								<MediaCard
+									key={item.id}
+									item={item}
+									airingInfo={
+										item.anilistMediaId === null
+											? undefined
+											: airingInfo[item.anilistMediaId]
+									}
+								/>
+							))}
 					</div>
 
 					{pageItems.length === 0 && (

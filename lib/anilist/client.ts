@@ -131,6 +131,7 @@ const MEDIA_FRAGMENT = `
   mediaId
   status
   progress
+  repeat
   score(format: POINT_10)
   notes
   updatedAt
@@ -195,14 +196,15 @@ export async function saveMediaListEntry(
     mediaId: number;
     status: AniListStatus;
     progress: number;
+    repeat?: number;
     score?: number;
     notes?: string;
   },
   accessToken: string,
 ): Promise<number> {
   const data = await anilistFetch<{ SaveMediaListEntry: { id: number } }>(
-    `mutation ($mediaId: Int!, $status: MediaListStatus!, $progress: Int!, $score: Float, $notes: String) {
-      SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress, score: $score, notes: $notes) {
+    `mutation ($mediaId: Int!, $status: MediaListStatus!, $progress: Int!, $repeat: Int, $score: Float, $notes: String) {
+      SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress, repeat: $repeat, score: $score, notes: $notes) {
         id
       }
     }`,
@@ -210,6 +212,7 @@ export async function saveMediaListEntry(
       mediaId: input.mediaId,
       status: input.status,
       progress: input.progress,
+      repeat: input.repeat ?? 0,
       score: input.score ?? 0,
       notes: input.notes ?? null,
     },

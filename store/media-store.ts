@@ -156,6 +156,26 @@ export const useMediaStore = create<MediaStore>((set, get) => ({
     const existingTimer = progressCommitTimers.get(id);
     if (existingTimer) {
       clearTimeout(existingTimer);
+      progressCommitTimers.delete(id);
+    }
+
+    if (item.total && newProgress >= item.total) {
+      const result = await updateMediaProgress(id, newProgress);
+      if (!result.success) {
+        set({ error: result.error || "Failed to update progress" });
+        await get().fetchMedia();
+        return { success: false, error: result.error };
+      }
+
+      if (result.data) {
+        set((state) => ({
+          media: state.media.map((mediaItem) =>
+            mediaItem.id === id ? result.data! : mediaItem,
+          ),
+        }));
+      }
+      void mutate("user-media-statuses");
+      return { success: true };
     }
 
     progressCommitTimers.set(
@@ -169,7 +189,12 @@ export const useMediaStore = create<MediaStore>((set, get) => ({
         if (!result.success) {
           set({ error: result.error || "Failed to update progress" });
           await get().fetchMedia();
-        } else {
+        } else if (result.data) {
+          set((state) => ({
+            media: state.media.map((item) =>
+              item.id === id ? result.data! : item,
+            ),
+          }));
           void mutate("user-media-statuses");
         }
       }, PROGRESS_COMMIT_DELAY_MS),

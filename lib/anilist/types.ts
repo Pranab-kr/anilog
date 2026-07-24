@@ -27,6 +27,7 @@ export interface AniListListEntry {
   mediaId: number;
   status: AniListStatus;
   progress: number;
+  repeat: number;
   score: number;
   notes: string | null;
   updatedAt: number | null; // Unix seconds — AniList's own "last updated" timestamp

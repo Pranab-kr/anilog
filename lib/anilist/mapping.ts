@@ -9,10 +9,8 @@ import type { MediaStatus, MediaType } from "@/actions/media";
  * AniList statuses: CURRENT, PLANNING, COMPLETED, DROPPED, PAUSED, REPEATING
  * Local statuses: watching, completed, plan
  *
- * Repeated viewings collapse into "completed" locally (we don't model repeats).
- * PAUSED and DROPPED round-trip to the nearest local status; on a write-back
- * we prefer to preserve the AniList status if one already exists there, but for
- * a pure local→AniList write we map as below.
+ * Repeat counts are stored separately while REPEATING maps to the local
+ * rewatching status. PAUSED and DROPPED round-trip directly.
  */
 
 const TO_LOCAL: Record<string, MediaStatus> = {

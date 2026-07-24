@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Star, Play, BookOpen, Clock, Check, Calendar, Pencil } from "lucide-react";
+import { Star, Play, BookOpen, Clock, Check, Calendar, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { mutate } from "swr";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ export function ExploreMediaCard({
 
   const [isActionLoading, setIsActionLoading] = useState(false);
 
-  const { fetchMedia } = useMediaStore();
+  const fetchMedia = useMediaStore((state) => state.fetchMedia);
 
   const statusColor: Record<string, string> = {
     watching: "bg-blue-500",
@@ -62,7 +62,7 @@ export function ExploreMediaCard({
     const { editMedia } = useMediaStore.getState();
 
     // Optimistically update UI status indicator dot instantly
-    void mutate("user-media-statuses", (curr: any) => ({
+    void mutate("user-media-statuses", (curr: Record<number, MediaStatus> | undefined) => ({
       ...curr,
       [item.id]: statusToSet
     }), false);
@@ -170,8 +170,22 @@ export function ExploreMediaCard({
           </div>
         )}
 
+        {/* Touch devices get one clear add/edit affordance. */}
+        <button
+          type="button"
+          aria-label={userStatus ? `Edit ${title}` : `Add ${title} to list`}
+          title={userStatus ? "Edit entry" : "Add to list"}
+          className="absolute right-1.5 top-1.5 z-20 flex size-8 items-center justify-center rounded-full bg-black/75 text-white shadow-md backdrop-blur-sm md:hidden"
+          onClick={(event) => {
+            event.stopPropagation();
+            onAddToList?.(item);
+          }}
+        >
+          {userStatus ? <Pencil className="size-3.5" /> : <Plus className="size-4" />}
+        </button>
+
         {/* Hover: Quick Actions Column (Play, Check, Calendar, Pencil) */}
-        <div className="absolute right-2 bottom-3 flex flex-col gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-300 z-20">
+        <div className="absolute right-2 bottom-3 z-20 hidden flex-col gap-1.5 opacity-0 transition-all duration-300 group-hover:opacity-100 md:flex">
           <div className="relative flex items-center justify-end group/btn">
             <span className="absolute right-full mr-2 px-2.5 py-1 bg-black/85 backdrop-blur-sm text-white text-[11px] font-semibold rounded pointer-events-none opacity-0 group-hover/btn:opacity-100 transition-opacity duration-200 whitespace-nowrap shadow-lg select-none">
               Set to Watching
@@ -249,7 +263,7 @@ export function ExploreMediaCard({
 
       {/* Info */}
       <div className="p-2 min-h-[52px] flex flex-col justify-start">
-        <div className="flex items-start gap-1.5">
+        <div className="flex min-w-0 items-start gap-1.5">
           {userStatus && (
             <span
               className={cn(
@@ -259,7 +273,7 @@ export function ExploreMediaCard({
               title={statusDisplayMap[userStatus as MediaStatus] || "In List"}
             />
           )}
-          <p className="text-xs font-medium leading-snug line-clamp-2 break-words text-foreground flex-1">
+          <p className="min-w-0 flex-1 overflow-hidden text-xs font-medium leading-snug text-foreground line-clamp-2 [overflow-wrap:anywhere]">
             {title}
           </p>
         </div>

@@ -1,8 +1,8 @@
 "use client";
 
-import { Star, Trash2 } from "lucide-react";
+import { RotateCcw, Star, Trash2 } from "lucide-react";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import type { MediaItem, MediaStatus, MediaType } from "@/actions/media";
 import { Button } from "@/components/ui/button";
@@ -32,39 +32,24 @@ interface EditMediaModalProps {
 	onOpenChange: (open: boolean) => void;
 }
 
-export function EditMediaModal({
+function EditMediaForm({
 	item,
-	open,
 	onOpenChange,
-}: EditMediaModalProps) {
-	const [title, setTitle] = useState(item.title);
-	const [mediaType, setMediaType] = useState<MediaType>(item.type);
+}: Omit<EditMediaModalProps, "open">) {
+	const title = item.title;
+	const mediaType: MediaType = item.type;
 	const [status, setStatus] = useState<MediaStatus>(item.status);
 	const [progress, setProgress] = useState(item.progress);
+	const [rewatchCount, setRewatchCount] = useState(item.rewatchCount);
 	const [total, setTotal] = useState(item.total || 0);
 	const [rating, setRating] = useState<string>(
 		item.rating != null ? String(item.rating) : "",
 	);
-	const [coverImage, setCoverImage] = useState<string | null>(item.coverImage);
+	const coverImage = item.coverImage;
 	const [notes, setNotes] = useState(item.notes || "");
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
-	const { editMedia, removeMedia, fetchMedia, activeMediaType } =
-		useMediaStore();
-
-	// Reset form when item changes
-	useEffect(() => {
-		if (open) {
-			setTitle(item.title);
-			setMediaType(item.type);
-			setStatus(item.status);
-			setProgress(item.progress);
-			setTotal(item.total || 0);
-			setRating(item.rating != null ? String(item.rating) : "");
-			setCoverImage(item.coverImage);
-			setNotes(item.notes || "");
-		}
-	}, [item, open]);
+	const { editMedia, removeMedia } = useMediaStore();
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -87,6 +72,8 @@ export function EditMediaModal({
 			type: mediaType,
 			status,
 			progress,
+			rewatchCount:
+				rewatchCount === item.rewatchCount ? undefined : rewatchCount,
 			total: total || null,
 			rating: parsedRating,
 			coverImage: coverImage || null,
@@ -98,10 +85,6 @@ export function EditMediaModal({
 		if (result.success) {
 			toast.success("Entry updated successfully!");
 			onOpenChange(false);
-			// Refresh if type changed
-			if (mediaType !== item.type) {
-				fetchMedia({ type: activeMediaType });
-			}
 		} else {
 			toast.error(result.error || "Failed to update entry");
 		}
@@ -122,22 +105,24 @@ export function EditMediaModal({
 	};
 
 	const progressLabel = mediaType === "anime" ? "Episodes" : "Chapters";
+	const repeatLabel = mediaType === "anime" ? "Rewatch count" : "Reread count";
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto">
-				<form onSubmit={handleSubmit}>
-					<DialogHeader>
-						<DialogTitle className="truncate">Edit {item.title}</DialogTitle>
-						<DialogDescription>
-							Update your status and progress details for this entry.
-						</DialogDescription>
-					</DialogHeader>
+		<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[520px]">
+			<form onSubmit={handleSubmit}>
+				<DialogHeader className="min-w-0 pr-8">
+					<DialogTitle className="min-w-0 overflow-hidden line-clamp-2 [overflow-wrap:anywhere]">
+						Edit {item.title}
+					</DialogTitle>
+					<DialogDescription>
+						Update your status and progress details for this entry.
+					</DialogDescription>
+				</DialogHeader>
 
-					<div className="grid gap-4 py-4">
+				<div className="grid gap-4 py-4">
 						{/* Cover Image & Info Display */}
 						{coverImage && (
-							<div className="flex gap-4 items-start rounded-lg border bg-muted/20 p-3">
+							<div className="flex min-w-0 gap-3 items-start rounded-lg border bg-muted/20 p-3 sm:gap-4">
 								<div className="relative aspect-[2/3] w-16 overflow-hidden rounded-md border shrink-0">
 									{/* eslint-disable-next-line @next/next/no-img-element */}
 									<img
@@ -146,11 +131,13 @@ export function EditMediaModal({
 										className="h-full w-full object-cover"
 									/>
 								</div>
-								<div className="space-y-1">
+								<div className="min-w-0 flex-1 space-y-1">
 									<div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
 										{mediaType} Details
 									</div>
-									<div className="text-sm font-semibold">{title}</div>
+									<div className="overflow-hidden text-sm font-semibold line-clamp-3 [overflow-wrap:anywhere]">
+										{title}
+									</div>
 								</div>
 							</div>
 						)}
@@ -213,9 +200,30 @@ export function EditMediaModal({
 									disabled={isSubmitting}
 								/>
 							</div>
-						</div>
+							</div>
 
-						{/* Rating */}
+							{/* Repeat count */}
+							<div className="space-y-2">
+								<Label
+									htmlFor="edit-rewatch-count"
+									className="flex items-center gap-1.5"
+								>
+									<RotateCcw className="size-3.5 text-muted-foreground" />
+									{repeatLabel}
+								</Label>
+								<Input
+									id="edit-rewatch-count"
+									type="number"
+									value={rewatchCount}
+									onChange={(event) =>
+										setRewatchCount(Math.max(0, Number(event.target.value)))
+									}
+									min={0}
+									disabled={isSubmitting}
+								/>
+							</div>
+
+							{/* Rating */}
 						<div className="space-y-2">
 							<Label
 								htmlFor="edit-rating"
@@ -256,20 +264,20 @@ export function EditMediaModal({
 								disabled={isSubmitting}
 							/>
 						</div>
-					</div>
+				</div>
 
-					<DialogFooter className="flex justify-between items-center w-full gap-2 sm:gap-0">
+				<DialogFooter className="grid w-full grid-cols-1 gap-2 min-[420px]:grid-cols-[auto_1fr] min-[420px]:items-center">
 						<Button
 							type="button"
 							variant="destructive"
 							onClick={handleDelete}
 							disabled={isSubmitting}
-							className="gap-1.5 text-xs mr-auto shrink-0"
+							className="w-full gap-1.5 text-xs min-[420px]:w-auto"
 						>
 							<Trash2 className="size-3.5" />
 							Delete
 						</Button>
-						<div className="flex items-center gap-2">
+						<div className="grid grid-cols-2 gap-2 min-[420px]:ml-auto">
 							<Button
 								type="button"
 								variant="outline"
@@ -283,9 +291,22 @@ export function EditMediaModal({
 								{isSubmitting ? "Saving..." : "Save Changes"}
 							</Button>
 						</div>
-					</DialogFooter>
-				</form>
-			</DialogContent>
+				</DialogFooter>
+			</form>
+		</DialogContent>
+	);
+}
+
+export function EditMediaModal({
+	item,
+	open,
+	onOpenChange,
+}: EditMediaModalProps) {
+	return (
+		<Dialog open={open} onOpenChange={onOpenChange}>
+			{open ? (
+				<EditMediaForm item={item} onOpenChange={onOpenChange} />
+			) : null}
 		</Dialog>
 	);
 }
