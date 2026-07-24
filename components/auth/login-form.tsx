@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,8 +46,10 @@ export function LoginForm() {
 
       router.push("/");
       router.refresh();
-    } catch (err: any) {
-      setError(err.message || "An error occurred during login");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "An error occurred during login",
+      );
       setLoading(false);
     }
   };
@@ -59,31 +63,43 @@ export function LoginForm() {
         provider: "google",
         callbackURL: "/",
       });
-    } catch (err: any) {
-      setError(err.message || "Failed to sign in with Google");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Failed to sign in with Google",
+      );
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Welcome back</CardTitle>
+    <AuthShell>
+      <Card className="w-full border-border/70 bg-card/80 py-6 shadow-2xl shadow-foreground/5 backdrop-blur-xl">
+        <CardHeader className="space-y-1.5 px-6">
+          <CardTitle className="font-display text-2xl font-semibold">
+            Welcome back
+          </CardTitle>
           <CardDescription>
-            Enter your credentials to sign in to your account
+            Sign in to continue your AniLog.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+        <CardContent className="space-y-5 px-6">
+          <AnimatePresence initial={false}>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+              >
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <Button
             variant="outline"
-            className="w-full"
+            className="h-10 w-full"
             onClick={handleGoogleLogin}
             disabled={loading}
           >
@@ -130,35 +146,31 @@ export function LoginForm() {
                 id="email"
                 type="email"
                 placeholder="m@example.com"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 disabled={loading}
+                className="h-10"
               />
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <Link
-                  href="/forgot-password"
-                  className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
+              <Label htmlFor="password">Password</Label>
               <Input
                 id="password"
                 type="password"
                 placeholder="••••••••"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 disabled={loading}
+                className="h-10"
               />
             </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="h-10 w-full" disabled={loading}>
               {loading ? (
                 <>
                   <Spinner className="mr-2 h-4 w-4" />
@@ -170,7 +182,7 @@ export function LoginForm() {
             </Button>
           </form>
         </CardContent>
-        <CardFooter className="flex flex-wrap items-center justify-center gap-2">
+        <CardFooter className="flex flex-wrap items-center justify-center gap-2 px-6">
           <div className="text-sm text-muted-foreground">
             Don&apos;t have an account?{" "}
             <Link
@@ -182,6 +194,6 @@ export function LoginForm() {
           </div>
         </CardFooter>
       </Card>
-    </div>
+    </AuthShell>
   );
 }

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -29,6 +31,7 @@ import {
 export function SignupForm() {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [socialLoading, setSocialLoading] = useState(false);
 
   const {
     register,
@@ -61,49 +64,63 @@ export function SignupForm() {
 
       router.push("/");
       router.refresh();
-    } catch (err: any) {
-      setError(err.message || "An error occurred during signup");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "An error occurred during signup",
+      );
     }
   };
 
   const handleGoogleSignup = async () => {
     setError("");
+    setSocialLoading(true);
 
     try {
       await authClient.signIn.social({
         provider: "google",
         callbackURL: "/",
       });
-    } catch (err: any) {
-      setError(err.message || "Failed to sign up with Google");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Failed to sign up with Google",
+      );
+      setSocialLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">
+    <AuthShell>
+      <Card className="w-full border-border/70 bg-card/80 py-6 shadow-2xl shadow-foreground/5 backdrop-blur-xl">
+        <CardHeader className="space-y-1.5 px-6">
+          <CardTitle className="font-display text-2xl font-semibold">
             Create an account
           </CardTitle>
           <CardDescription>
-            Enter your details below to create your account
+            Start a private anime and manga library.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+        <CardContent className="space-y-5 px-6">
+          <AnimatePresence initial={false}>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+              >
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <Button
-            variant="default"
-            className="w-full"
+            variant="outline"
+            className="h-10 w-full"
             onClick={handleGoogleSignup}
-            disabled={isSubmitting}
+            disabled={isSubmitting || socialLoading}
           >
-            {isSubmitting ? (
+            {socialLoading ? (
               <Spinner className="mr-2 h-4 w-4" />
             ) : (
               <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
@@ -147,7 +164,9 @@ export function SignupForm() {
                   id="name"
                   type="text"
                   placeholder="John Doe"
-                  disabled={isSubmitting}
+                  autoComplete="name"
+                  disabled={isSubmitting || socialLoading}
+                  className="h-10"
                   {...register("name")}
                 />
                 <FieldError>{errors.name?.message}</FieldError>
@@ -159,7 +178,9 @@ export function SignupForm() {
                   id="email"
                   type="email"
                   placeholder="m@example.com"
-                  disabled={isSubmitting}
+                  autoComplete="email"
+                  disabled={isSubmitting || socialLoading}
+                  className="h-10"
                   {...register("email")}
                 />
                 <FieldError>{errors.email?.message}</FieldError>
@@ -171,7 +192,9 @@ export function SignupForm() {
                   id="password"
                   type="password"
                   placeholder="••••••••"
-                  disabled={isSubmitting}
+                  autoComplete="new-password"
+                  disabled={isSubmitting || socialLoading}
+                  className="h-10"
                   {...register("password")}
                 />
                 <FieldError>{errors.password?.message}</FieldError>
@@ -185,7 +208,9 @@ export function SignupForm() {
                   id="confirmPassword"
                   type="password"
                   placeholder="••••••••"
-                  disabled={isSubmitting}
+                  autoComplete="new-password"
+                  disabled={isSubmitting || socialLoading}
+                  className="h-10"
                   {...register("confirmPassword")}
                 />
                 <FieldError>{errors.confirmPassword?.message}</FieldError>
@@ -199,7 +224,11 @@ export function SignupForm() {
           <BottomGradient />
         </button> */}
 
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
+              <Button
+                type="submit"
+                className="h-10 w-full"
+                disabled={isSubmitting || socialLoading}
+              >
                 {isSubmitting ? (
                   <>
                     <Spinner className="mr-2 h-4 w-4" />
@@ -212,7 +241,7 @@ export function SignupForm() {
             </FieldGroup>
           </form>
         </CardContent>
-        <CardFooter className="flex flex-wrap items-center justify-center gap-2">
+        <CardFooter className="flex flex-wrap items-center justify-center gap-2 px-6">
           <div className="text-sm text-muted-foreground">
             Already have an account?{" "}
             <Link
@@ -224,6 +253,6 @@ export function SignupForm() {
           </div>
         </CardFooter>
       </Card>
-    </div>
+    </AuthShell>
   );
 }

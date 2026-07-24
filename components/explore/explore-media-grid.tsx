@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Loader2, AlertCircle } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ExploreMediaCard } from "./explore-media-card";
 import type { ExploreMediaItem } from "@/actions/explore";
 
@@ -22,6 +23,7 @@ export function ExploreMediaGrid({
   onLoadMore,
   onAddToList,
 }: ExploreMediaGridProps) {
+  const shouldReduceMotion = useReducedMotion();
   const observerTarget = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -63,13 +65,26 @@ export function ExploreMediaGrid({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
-        {items.map((item) => (
-          <ExploreMediaCard
-            key={item.id}
-            item={item}
-            onAddToList={onAddToList}
-          />
-        ))}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {items.map((item) => (
+            <motion.div
+              key={item.id}
+              layout
+              initial={
+                shouldReduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                shouldReduceMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: -5, scale: 0.98 }
+              }
+              transition={{ type: "spring", stiffness: 360, damping: 30 }}
+            >
+              <ExploreMediaCard item={item} onAddToList={onAddToList} />
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
 
       {/* Infinite Scroll Sentinel */}
