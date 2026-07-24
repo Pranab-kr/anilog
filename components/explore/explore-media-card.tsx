@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { motion, useReducedMotion } from "motion/react";
 import { Star, Play, BookOpen, Clock, Check, Calendar, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { mutate } from "swr";
@@ -30,6 +31,7 @@ export function ExploreMediaCard({
   onAddToList,
   className,
 }: ExploreMediaCardProps) {
+  const shouldReduceMotion = useReducedMotion();
   const { statuses } = useUserMediaStatuses();
   const userStatus = statuses[item.id];
   const title = item.title.english ?? item.title.romaji ?? "Unknown";
@@ -117,15 +119,27 @@ export function ExploreMediaCard({
   };
 
   return (
-    <div
+    <motion.div
       className={cn(
         "group relative overflow-hidden rounded-lg cursor-pointer",
         "bg-card border border-border/50",
-        "transition-all duration-300 hover:scale-[1.03] hover:shadow-2xl hover:border-primary/40",
+        "transition-[border-color,box-shadow] duration-300 hover:shadow-2xl hover:border-primary/40",
         "hover:z-10",
         className,
       )}
+      whileHover={shouldReduceMotion ? undefined : { y: -4, scale: 1.01 }}
+      whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
+      transition={{ type: "spring", stiffness: 400, damping: 30 }}
       onClick={() => onAddToList?.(item)}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          onAddToList?.(item);
+        }
+      }}
+      role="button"
+      tabIndex={0}
+      aria-label={`${userStatus ? "Edit" : "Add"} ${title}`}
     >
       {/* Cover image */}
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-muted">
@@ -191,6 +205,7 @@ export function ExploreMediaCard({
               Set to Watching
             </span>
             <button
+              aria-label={`Set ${title} to Watching`}
               className={cn(
                 "size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
                 userStatus === "watching" && "ring-2 ring-blue-400 bg-blue-500/80"
@@ -210,6 +225,7 @@ export function ExploreMediaCard({
               Set to Completed
             </span>
             <button
+              aria-label={`Set ${title} to Completed`}
               className={cn(
                 "size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
                 userStatus === "completed" && "ring-2 ring-green-400 bg-green-500/80"
@@ -229,6 +245,7 @@ export function ExploreMediaCard({
               Plan to Watch
             </span>
             <button
+              aria-label={`Set ${title} to Plan to Watch`}
               className={cn(
                 "size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
                 userStatus === "plan" && "ring-2 ring-yellow-400 bg-yellow-500/80"
@@ -248,6 +265,7 @@ export function ExploreMediaCard({
               Edit Entry
             </span>
             <button
+              aria-label={`Edit ${title}`}
               className="size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200"
               disabled={isActionLoading}
               onClick={(e) => {
@@ -283,6 +301,6 @@ export function ExploreMediaCard({
           </Badge>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }

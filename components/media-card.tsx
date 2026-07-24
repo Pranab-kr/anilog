@@ -24,6 +24,7 @@ import { RateCompletionModal } from "@/components/rate-completion-modal"
 import { toast } from "sonner"
 import type { MediaAiringInfo, MediaItem, MediaStatus } from "@/actions/media"
 import Image from "next/image"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 interface MediaCardProps {
   item: MediaItem
@@ -40,6 +41,7 @@ const statusColors: Record<MediaStatus, string> = {
 }
 
 export function MediaCard({ item, airingInfo }: MediaCardProps) {
+  const shouldReduceMotion = useReducedMotion()
   const updateProgress = useMediaStore((state) => state.updateProgress)
   const removeMedia = useMediaStore((state) => state.removeMedia)
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -104,8 +106,14 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
 
   return (
     <>
-      <Card className="group min-w-0 overflow-hidden border-none bg-card/40 transition-all hover:bg-card/60 hover:shadow-xl dark:bg-card/20 py-0">
-        <CardContent className="flex min-h-[168px] p-0 sm:block sm:min-h-0">
+      <motion.article
+        whileHover={shouldReduceMotion ? undefined : { y: -4 }}
+        whileTap={shouldReduceMotion ? undefined : { scale: 0.995 }}
+        transition={{ type: "spring", stiffness: 420, damping: 30 }}
+        className="h-full"
+      >
+        <Card className="group h-full min-w-0 overflow-hidden border-none bg-card/40 py-0 transition-[background-color,box-shadow] hover:bg-card/60 hover:shadow-xl dark:bg-card/20">
+          <CardContent className="flex min-h-[168px] p-0 sm:block sm:min-h-0">
           <div className="relative w-28 shrink-0 overflow-hidden bg-muted sm:aspect-[3/4] sm:w-full">
             {coverImage ? (
               <Image
@@ -113,7 +121,7 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
                 alt={title}
                 fill
                 sizes="(max-width: 639px) 112px, (min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-                className="object-cover transition-transform duration-500 group-hover:scale-110"
+                className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
               />
             ) : (
               <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
@@ -165,8 +173,21 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
             <div className="mt-auto space-y-2 pt-3 sm:mt-0 sm:space-y-1.5 sm:pt-0">
               <div className="flex items-end justify-between gap-2 text-xs text-muted-foreground">
                 <div className="min-w-0 space-y-1">
-                  <div className="text-sm font-semibold tabular-nums text-foreground sm:text-xs sm:font-normal sm:text-muted-foreground">
-                    {progress} / {displayTotal || "?"}
+                  <div className="flex items-center text-sm font-semibold tabular-nums text-foreground sm:text-xs sm:font-normal sm:text-muted-foreground">
+                    <span className="relative inline-flex h-[1.25em] min-w-[1ch] overflow-hidden">
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        <motion.span
+                          key={progress}
+                          initial={shouldReduceMotion ? false : { opacity: 0, y: -8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={shouldReduceMotion ? undefined : { opacity: 0, y: 8 }}
+                          transition={{ duration: shouldReduceMotion ? 0 : 0.16 }}
+                        >
+                          {progress}
+                        </motion.span>
+                      </AnimatePresence>
+                    </span>
+                    <span>&nbsp;/ {displayTotal || "?"}</span>
                   </div>
                   {rewatchCount > 0 && (
                     <div className="flex items-center gap-1 text-[10px]">
@@ -196,16 +217,18 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
                   >
                     <Minus className="size-3" />
                   </Button>
-                  <Button
-                    size="sm"
-                    className="h-10 min-w-14 rounded-full px-4 text-sm font-semibold sm:size-6 sm:min-w-0 sm:px-0"
-                    onClick={() => handleProgress(1)}
-                    disabled={displayTotal ? progress >= displayTotal : false}
-                    title="Add one to progress"
-                  >
-                    <Plus className="hidden size-3 sm:block" />
-                    <span className="sm:hidden">+1</span>
-                  </Button>
+                  <motion.div whileTap={shouldReduceMotion ? undefined : { scale: 0.9 }}>
+                    <Button
+                      size="sm"
+                      className="h-10 min-w-14 rounded-full px-4 text-sm font-semibold sm:size-6 sm:min-w-0 sm:px-0"
+                      onClick={() => handleProgress(1)}
+                      disabled={displayTotal ? progress >= displayTotal : false}
+                      title="Add one to progress"
+                    >
+                      <Plus className="hidden size-3 sm:block" />
+                      <span className="sm:hidden">+1</span>
+                    </Button>
+                  </motion.div>
                 </div>
               </div>
               <Progress value={progressPercentage} className="h-1.5" />
@@ -218,8 +241,9 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
               )}
             </div>
           </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </motion.article>
 
       <EditMediaModal
         item={item}

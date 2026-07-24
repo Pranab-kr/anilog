@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { Search, X, Loader2 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
@@ -80,15 +81,20 @@ export function ExploreSearch() {
           onChange={(e) => handleChange(e.target.value)}
           className="pl-10 pr-16 h-11 rounded-xl bg-muted/60 border-border/50 focus-visible:ring-primary/40 text-sm"
         />
-        {query && (
-          <button
-            onClick={handleClear}
-            className="absolute right-9 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-            aria-label="Clear search"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
+        <AnimatePresence initial={false}>
+          {query && (
+            <motion.button
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              onClick={handleClear}
+              className="absolute right-9 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" />
+            </motion.button>
+          )}
+        </AnimatePresence>
         <Kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 sm:inline-flex">
           /
         </Kbd>
@@ -100,14 +106,24 @@ export function ExploreSearch() {
           <button
             key={f}
             onClick={() => handleFilter(f)}
+            aria-pressed={filter === f}
             className={cn(
-              "px-4 py-1.5 text-sm font-medium rounded-full border transition-all",
+              "relative isolate overflow-hidden rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
               filter === f
-                ? "bg-primary text-primary-foreground border-primary"
+                ? "border-primary text-primary-foreground"
                 : "border-border text-muted-foreground hover:border-primary/40",
             )}
           >
-            {f === "ALL" ? "All" : f.charAt(0) + f.slice(1).toLowerCase()}
+            {filter === f && (
+              <motion.span
+                layoutId="explore-search-filter-active"
+                className="absolute inset-0 -z-10 rounded-full bg-primary"
+                transition={{ type: "spring", stiffness: 460, damping: 34 }}
+              />
+            )}
+            <span className="relative">
+              {f === "ALL" ? "All" : f.charAt(0) + f.slice(1).toLowerCase()}
+            </span>
           </button>
         ))}
       </div>

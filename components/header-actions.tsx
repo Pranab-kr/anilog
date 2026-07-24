@@ -4,6 +4,7 @@ import { BookOpen, Compass, Keyboard, Plus, Settings, Tv } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
 import type { MediaType } from "@/actions/media";
 import { AddMediaModal } from "@/components/add-media-modal";
 import { KeyboardShortcutsDialog } from "@/components/keyboard-shortcuts-dialog";
@@ -156,9 +157,17 @@ export function HeaderActions() {
   const navItemClass = (active: boolean) =>
     cn(
       buttonVariants({ variant: "ghost" }),
-      "h-8 min-w-8 gap-1.5 px-2 text-muted-foreground hover:text-foreground",
-      active && "bg-muted text-foreground",
+      "relative isolate h-8 min-w-8 gap-1.5 overflow-hidden px-2 text-muted-foreground hover:text-foreground",
+      active && "text-foreground",
     );
+
+  const activeNavMarker = (
+    <motion.span
+      layoutId="primary-navigation-active"
+      className="absolute inset-0 -z-10 rounded-md bg-muted"
+      transition={{ type: "spring", stiffness: 460, damping: 34 }}
+    />
+  );
 
   return (
     <>
@@ -169,7 +178,9 @@ export function HeaderActions() {
             className={navItemClass(pathname === "/" && activeMediaType === "anime")}
             onClick={() => navigateToList("anime")}
             title="Anime list"
+            aria-pressed={pathname === "/" && activeMediaType === "anime"}
           >
+            {pathname === "/" && activeMediaType === "anime" && activeNavMarker}
             <Tv className="size-4" />
             <span className="hidden xl:inline">Anime</span>
           </button>
@@ -178,7 +189,9 @@ export function HeaderActions() {
             className={navItemClass(pathname === "/" && activeMediaType === "manga")}
             onClick={() => navigateToList("manga")}
             title="Manga list"
+            aria-pressed={pathname === "/" && activeMediaType === "manga"}
           >
+            {pathname === "/" && activeMediaType === "manga" && activeNavMarker}
             <BookOpen className="size-4" />
             <span className="hidden xl:inline">Manga</span>
           </button>
@@ -186,7 +199,9 @@ export function HeaderActions() {
             href="/explore"
             className={navItemClass(pathname === "/explore")}
             title="Explore"
+            aria-current={pathname === "/explore" ? "page" : undefined}
           >
+            {pathname === "/explore" && activeNavMarker}
             <Compass className="size-4" />
             <span className="hidden xl:inline">Explore</span>
           </Link>
@@ -235,10 +250,12 @@ export function HeaderActions() {
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon" }),
             "size-8 text-muted-foreground hover:text-foreground",
-            pathname === "/settings" && "bg-muted text-foreground",
+            pathname === "/settings" && "relative isolate overflow-hidden text-foreground",
           )}
           title="Settings"
+          aria-current={pathname === "/settings" ? "page" : undefined}
         >
+          {pathname === "/settings" && activeNavMarker}
           <Settings className="size-4" />
         </Link>
       </div>

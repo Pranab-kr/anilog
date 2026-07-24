@@ -16,7 +16,9 @@ import {
   Search,
   Tv,
   ChevronRight,
+  ChevronLeft,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { ExploreSearch } from "@/components/explore/explore-search";
 import { SeasonBrowser } from "@/components/explore/season-browser";
@@ -105,6 +107,7 @@ const fetchPublishingManga = (page: number, perPage: number) =>
    ================================================================ */
 
 export function ExploreHub() {
+  const shouldReduceMotion = useReducedMotion();
   // null = mobile hub grid, anything else = content view
   const [active, setActive] = useState<SectionId | null>(null);
   // Desktop always defaults to showing search if nothing is active
@@ -117,15 +120,23 @@ export function ExploreHub() {
         key={section.id}
         id={`explore-nav-${section.id}`}
         onClick={() => setActive(section.id)}
+        aria-pressed={desktopActive === section.id}
         className={cn(
-          "flex items-center gap-2 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left",
+          "relative isolate flex w-full items-center gap-2 overflow-hidden rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors",
           desktopActive === section.id
-            ? "bg-primary/10 text-primary"
+            ? "text-primary"
             : "text-muted-foreground hover:text-foreground hover:bg-muted/60",
         )}
       >
-        <span className={cn("shrink-0", desktopActive === section.id && "text-primary")}>{section.icon}</span>
-        {section.label}
+        {desktopActive === section.id && (
+          <motion.span
+            layoutId="explore-navigation-active"
+            className="absolute inset-0 -z-10 rounded-lg bg-primary/10"
+            transition={{ type: "spring", stiffness: 440, damping: 34 }}
+          />
+        )}
+        <span className={cn("relative shrink-0", desktopActive === section.id && "text-primary")}>{section.icon}</span>
+        <span className="relative">{section.label}</span>
       </button>
     );
   }
@@ -137,32 +148,35 @@ export function ExploreHub() {
 
     function renderGridButton(section: NavSection) {
       return (
-        <button
+        <motion.button
           key={section.id}
           id={`explore-grid-${section.id}`}
           onClick={() => setActive(section.id)}
-          className="flex items-center justify-between px-3 py-3 rounded-xl border border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5 transition-all text-sm font-medium text-left"
+          whileHover={shouldReduceMotion ? undefined : { x: 2 }}
+          whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
+          className="flex items-center justify-between rounded-lg border border-border/60 bg-card px-3 py-3 text-left text-sm font-medium transition-colors hover:border-primary/40 hover:bg-primary/5"
         >
           <span className="flex items-center gap-3">
             <span className="text-muted-foreground">{section.icon}</span>
             {section.label}
           </span>
           <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
-        </button>
+        </motion.button>
       );
     }
 
     return (
       <div className="space-y-6">
         {/* Search bar shortcut */}
-        <button
+        <motion.button
           id="explore-search-shortcut"
           onClick={() => setActive("search")}
-          className="flex items-center gap-3 w-full px-4 py-3.5 rounded-2xl bg-muted/60 border border-border/50 text-muted-foreground text-sm hover:border-primary/40 hover:text-foreground transition-all"
+          whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
+          className="flex w-full items-center gap-3 rounded-lg border border-border/50 bg-muted/60 px-4 py-3.5 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
         >
           <Search className="h-5 w-5 shrink-0" />
           <span>Anime, Manga, and More…</span>
-        </button>
+        </motion.button>
 
         {/* Anime section */}
         <div>
@@ -260,24 +274,50 @@ export function ExploreHub() {
 
         {/* Mobile: null → show hub grid; non-null → show section with back button */}
         <div className="lg:hidden">
-          {active === null ? (
-            renderMobileGrid()
-          ) : (
-            <div className="space-y-4">
-              <button
-                onClick={() => setActive(null)}
-                className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors mb-2"
+          <AnimatePresence initial={false} mode="wait">
+            {active === null ? (
+              <motion.div
+                key="explore-hub"
+                initial={shouldReduceMotion ? false : { opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0, x: -8 }}
               >
-                ← Back to Explore
-              </button>
-              {renderContent(active)}
-            </div>
-          )}
+                {renderMobileGrid()}
+              </motion.div>
+            ) : (
+              <motion.div
+                key={active}
+                initial={shouldReduceMotion ? false : { opacity: 0, x: 10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0, x: 6 }}
+                className="space-y-4"
+              >
+                <button
+                  onClick={() => setActive(null)}
+                  className="mb-2 flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <ChevronLeft className="size-4" />
+                  Back to Explore
+                </button>
+                {renderContent(active)}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Desktop: sidebar handles nav, render content for active section */}
         <div className="hidden lg:block">
-          {renderContent(desktopActive)}
+          <AnimatePresence initial={false} mode="wait">
+            <motion.div
+              key={desktopActive}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
+            >
+              {renderContent(desktopActive)}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </main>
     </div>

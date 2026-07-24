@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowUpDown, Check, Loader2, Search } from "lucide-react";
+import {
+	ArrowUpDown,
+	Check,
+	Library,
+	Loader2,
+	Search,
+	SearchX,
+} from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { MediaSort, MediaStatus } from "@/actions/media";
 import { MediaCard } from "@/components/media-card";
 import { SyncButton } from "@/components/sync-button";
@@ -13,7 +21,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
-import { useMediaAiringInfo } from "@/hooks/use-media-airing-info";
 import {
 	Pagination,
 	PaginationContent,
@@ -22,6 +29,7 @@ import {
 	PaginationNext,
 	PaginationPrevious,
 } from "@/components/ui/pagination";
+import { useMediaAiringInfo } from "@/hooks/use-media-airing-info";
 import { cn } from "@/lib/utils";
 import { statusDisplayMap, useMediaStore } from "@/store/media-store";
 
@@ -113,6 +121,7 @@ function PaginationStrip({
 
 // ─── Main component ───────────────────────────────────────────────────────────
 export function MediaList() {
+	const shouldReduceMotion = useReducedMotion();
 	const {
 		isLoading,
 		error,
@@ -128,6 +137,7 @@ export function MediaList() {
 		setPage,
 		fetchMedia,
 		getFilteredMedia,
+		activeMediaType,
 	} = useMediaStore();
 
 	const pageItems = getFilteredMedia();
@@ -159,6 +169,33 @@ export function MediaList() {
 
 	return (
 		<div className="space-y-6">
+			<div className="mx-auto flex w-full max-w-4xl items-end justify-between gap-4 border-b border-border/60 pb-4">
+				<div className="min-w-0">
+					<p className="font-mono text-[10px] uppercase text-muted-foreground">
+						Your library
+					</p>
+					<h2 className="font-display truncate text-2xl font-semibold">
+						{activeMediaType === "anime" ? "Anime" : "Manga"}
+					</h2>
+				</div>
+				<div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+					<Library className="size-3.5" />
+					<AnimatePresence mode="popLayout" initial={false}>
+						<motion.span
+							key={total}
+							initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
+							animate={{ opacity: 1, y: 0 }}
+							exit={shouldReduceMotion ? undefined : { opacity: 0, y: 4 }}
+							className="tabular-nums"
+						>
+							{total === 0
+								? "No entries"
+								: `${total} entr${total === 1 ? "y" : "ies"}`}
+						</motion.span>
+					</AnimatePresence>
+				</div>
+			</div>
+
 			{/* ── Search + sort bar ── */}
 			<div className="flex flex-col sm:flex-row gap-4 items-center justify-between max-w-4xl mx-auto w-full">
 				<div className="relative flex-1 w-full max-w-md">
@@ -210,14 +247,15 @@ export function MediaList() {
 				{filterOptions.map((filter) => (
 					<Button
 						key={filter}
-						variant={activeFilter === filter ? "default" : "secondary"}
+						variant="ghost"
 						size="sm"
 						onClick={() => setActiveFilter(filter)}
+						aria-pressed={activeFilter === filter}
 						className={cn(
-							"rounded-full px-4 transition-all shrink-0 sm:shrink",
+							"shrink-0 rounded-full border px-4 transition-none sm:shrink",
 							activeFilter === filter
-								? "bg-primary text-primary-foreground shadow-md"
-								: "bg-secondary/40 text-muted-foreground hover:bg-secondary",
+								? "border-primary bg-primary text-primary-foreground hover:bg-primary hover:text-secondary-foreground"
+								: "border-transparent bg-secondary/40 text-muted-foreground hover:bg-secondary hover:text-foreground",
 						)}
 					>
 						{getFilterLabel(filter)}
@@ -225,17 +263,14 @@ export function MediaList() {
 				))}
 			</div>
 
-			{/* ── Entry count ── */}
-			<div className="mx-auto flex max-w-4xl items-center justify-center text-sm text-muted-foreground">
-				{total === 0
-					? "No entries"
-					: `${total} entr${total === 1 ? "y" : "ies"}`}
-			</div>
-
 			{isLoading ? (
-				<div className="flex justify-center p-12">
+				<motion.div
+					initial={shouldReduceMotion ? false : { opacity: 0 }}
+					animate={{ opacity: 1 }}
+					className="flex justify-center p-12"
+				>
 					<Loader2 className="animate-spin size-8" />
-				</div>
+				</motion.div>
 			) : (
 				<>
 					{/* ── TOP pagination ── */}
@@ -248,26 +283,45 @@ export function MediaList() {
 					</div>
 
 					{/* ── Grid ── */}
-						<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-							{pageItems.map((item) => (
-								<MediaCard
-									key={item.id}
-									item={item}
-									airingInfo={
-										item.anilistMediaId === null
-											? undefined
-											: airingInfo[item.anilistMediaId]
-									}
-								/>
-							))}
+					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+						{pageItems.map((item) => (
+							<MediaCard
+								key={item.id}
+								item={item}
+								airingInfo={
+									item.anilistMediaId === null
+										? undefined
+										: airingInfo[item.anilistMediaId]
+								}
+							/>
+						))}
 					</div>
 
 					{pageItems.length === 0 && (
-						<div className="text-center py-12 text-muted-foreground">
-							{searchQuery
-								? `No matches found for "${searchQuery}"`
-								: "No items in this category"}
-						</div>
+						<motion.div
+							initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+							animate={{ opacity: 1, y: 0 }}
+							className="flex flex-col items-center py-12 text-center text-muted-foreground"
+						>
+							<div className="mb-3 flex size-10 items-center justify-center rounded-full bg-muted">
+								<SearchX className="size-5" />
+							</div>
+							<p className="text-sm">
+								{searchQuery
+									? `No matches found for "${searchQuery}"`
+									: "No entries in this category"}
+							</p>
+							{searchQuery && (
+								<Button
+									variant="ghost"
+									size="sm"
+									className="mt-2"
+									onClick={() => setSearchQuery("")}
+								>
+									Clear search
+								</Button>
+							)}
+						</motion.div>
 					)}
 
 					{/* ── BOTTOM pagination ── */}
