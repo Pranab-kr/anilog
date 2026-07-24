@@ -42,3 +42,9 @@ next-env.d.ts
 
 plan.md
 AGENTS.md
+
+# local agent tooling and reference UI
+/.agent/
+/.agents/
+/example-ui/
+/skills-lock.json

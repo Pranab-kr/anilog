@@ -85,13 +85,16 @@ function ResultCard({
   const total = pickTotal(result);
 
   return (
-    <div
+    <button
+      type="button"
       className={cn(
-        "group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg border p-3 transition-all duration-200",
-        "hover:border-primary/40 hover:bg-primary/5 cursor-pointer",
+        "group grid w-full min-w-0 grid-cols-[3.5rem_minmax(0,1fr)_2rem] items-center gap-3 rounded-lg border p-3 text-left transition-all duration-200",
+        "cursor-pointer hover:border-primary/40 hover:bg-primary/5",
         added && "border-green-500/40 bg-green-500/5",
       )}
+      disabled={adding || added}
       onClick={() => !adding && !added && onAdd(result)}
+      aria-label={added ? `${title} added` : `Add ${title}`}
     >
       {/* Cover */}
       <div className="relative size-14 shrink-0 overflow-hidden rounded-lg border bg-muted">
@@ -114,8 +117,8 @@ function ResultCard({
       </div>
 
       {/* Info */}
-      <div className="min-w-0 flex-1">
-        <p className="min-w-0 overflow-hidden text-sm font-medium leading-tight line-clamp-2 [overflow-wrap:anywhere]">
+      <div className="min-w-0 overflow-hidden">
+        <p className="line-clamp-2 min-w-0 overflow-hidden text-sm font-medium leading-tight [overflow-wrap:anywhere]">
           {title}
         </p>
         {result.title.romaji && result.title.romaji !== title && (
@@ -138,7 +141,7 @@ function ResultCard({
       </div>
 
       {/* Action */}
-      <div className="shrink-0">
+      <div className="size-8 justify-self-end">
         {added ? (
           <div className="flex size-8 items-center justify-center rounded-full bg-green-500/20 text-green-600">
             <Check className="size-4" />
@@ -153,7 +156,7 @@ function ResultCard({
           </div>
         )}
       </div>
-    </div>
+    </button>
   );
 }
 

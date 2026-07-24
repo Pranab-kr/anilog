@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Search, X, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { exploreSearch } from "@/actions/explore";
 import type { ExploreMediaItem } from "@/actions/explore";
@@ -73,19 +74,24 @@ export function ExploreSearch() {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
         <Input
           id="explore-search-input"
+          data-shortcut-search="true"
           placeholder="Anime, Manga, and More…"
           value={query}
           onChange={(e) => handleChange(e.target.value)}
-          className="pl-10 pr-10 h-11 rounded-xl bg-muted/60 border-border/50 focus-visible:ring-primary/40 text-sm"
+          className="pl-10 pr-16 h-11 rounded-xl bg-muted/60 border-border/50 focus-visible:ring-primary/40 text-sm"
         />
         {query && (
           <button
             onClick={handleClear}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+            className="absolute right-9 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+            aria-label="Clear search"
           >
             <X className="h-4 w-4" />
           </button>
         )}
+        <Kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 sm:inline-flex">
+          /
+        </Kbd>
       </div>
 
       {/* Media type filter pills */}

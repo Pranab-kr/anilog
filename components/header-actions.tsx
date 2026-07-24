@@ -1,29 +1,157 @@
 "use client";
 
-import { BookOpen, Compass, Plus, Settings, Tv } from "lucide-react";
+import { BookOpen, Compass, Keyboard, Plus, Settings, Tv } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MediaType } from "@/actions/media";
 import { AddMediaModal } from "@/components/add-media-modal";
+import { KeyboardShortcutsDialog } from "@/components/keyboard-shortcuts-dialog";
 import { buttonVariants } from "@/components/ui/button";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ThemeSelector } from "@/components/theme-selector";
 import { useMediaStore } from "@/store/media-store";
+
+const GO_SEQUENCE_TIMEOUT = 900;
+
+function isEditableTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+
+  return (
+    target.isContentEditable ||
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement
+  );
+}
+
+function hasOpenDialog() {
+  return document.querySelector('[data-slot="dialog-content"]') !== null;
+}
 
 export function HeaderActions() {
   const pathname = usePathname();
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const goSequenceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeMediaType = useMediaStore((state) => state.activeMediaType);
   const setActiveMediaType = useMediaStore((state) => state.setActiveMediaType);
 
-  const navigateToList = (type: MediaType) => {
+  const navigateToList = useCallback((type: MediaType) => {
     setActiveMediaType(type);
     if (pathname !== "/") {
       router.push("/");
     }
-  };
+  }, [pathname, router, setActiveMediaType]);
+
+  const focusPageSearch = useCallback(() => {
+    const focusSearchInput = () => {
+      const input = document.querySelector<HTMLInputElement>(
+        '[data-shortcut-search="true"]',
+      );
+      input?.focus();
+    };
+
+    if (pathname === "/explore") {
+      document.getElementById("explore-nav-search")?.click();
+      requestAnimationFrame(() => requestAnimationFrame(focusSearchInput));
+      return;
+    }
+
+    focusSearchInput();
+  }, [pathname]);
+
+  useEffect(() => {
+    const clearGoSequence = () => {
+      if (goSequenceRef.current) {
+        clearTimeout(goSequenceRef.current);
+        goSequenceRef.current = null;
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return;
+
+      const key = event.key.toLowerCase();
+      const modifierPressed = event.metaKey || event.ctrlKey;
+
+      if (
+        modifierPressed &&
+        !event.altKey &&
+        !event.shiftKey &&
+        key === "k" &&
+        !hasOpenDialog()
+      ) {
+        event.preventDefault();
+        clearGoSequence();
+        setSearchOpen(true);
+        return;
+      }
+
+      if (isEditableTarget(event.target) || hasOpenDialog()) {
+        clearGoSequence();
+        return;
+      }
+
+      if (event.key === "/") {
+        clearGoSequence();
+        if (pathname === "/" || pathname === "/explore") {
+          event.preventDefault();
+          focusPageSearch();
+        }
+        return;
+      }
+
+      if (event.key === "?") {
+        event.preventDefault();
+        clearGoSequence();
+        setShortcutsOpen(true);
+        return;
+      }
+
+      if (goSequenceRef.current) {
+        clearGoSequence();
+
+        const destinations: Record<string, () => void> = {
+          a: () => navigateToList("anime"),
+          m: () => navigateToList("manga"),
+          e: () => router.push("/explore"),
+          s: () => router.push("/settings"),
+        };
+        const navigate = destinations[key];
+
+        if (navigate) {
+          event.preventDefault();
+          navigate();
+        }
+        return;
+      }
+
+      if (
+        key === "g" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey
+      ) {
+        goSequenceRef.current = setTimeout(() => {
+          goSequenceRef.current = null;
+        }, GO_SEQUENCE_TIMEOUT);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      clearGoSequence();
+    };
+  }, [focusPageSearch, navigateToList, pathname, router]);
 
   const navItemClass = (active: boolean) =>
     cn(
@@ -66,7 +194,7 @@ export function HeaderActions() {
             type="button"
             className={navItemClass(false)}
             onClick={() => setSearchOpen(true)}
-            title="Search and add"
+            title="Search and add (Ctrl/Command + K)"
           >
             <Plus className="size-4" />
             <span className="hidden xl:inline">Add</span>
@@ -75,6 +203,33 @@ export function HeaderActions() {
 
         <div className="mx-0.5 hidden h-5 w-px bg-border sm:block" />
         <ThemeSelector />
+        <div className="hidden sm:block">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "icon" }),
+                    "size-8 text-muted-foreground hover:text-foreground",
+                  )}
+                  onClick={() => setShortcutsOpen(true)}
+                  aria-label="Keyboard shortcuts"
+                />
+              }
+            >
+              <Keyboard className="size-4" />
+            </TooltipTrigger>
+            <TooltipContent>
+              <span className="flex items-center gap-2">
+                Keyboard shortcuts
+                <KbdGroup>
+                  <Kbd>?</Kbd>
+                </KbdGroup>
+              </span>
+            </TooltipContent>
+          </Tooltip>
+        </div>
         <Link
           href="/settings"
           className={cn(
@@ -92,6 +247,10 @@ export function HeaderActions() {
         open={searchOpen}
         onOpenChange={setSearchOpen}
         defaultType={activeMediaType}
+      />
+      <KeyboardShortcutsDialog
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
       />
     </>
   );

@@ -12,6 +12,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
 import { useMediaAiringInfo } from "@/hooks/use-media-airing-info";
 import {
 	Pagination,
@@ -163,11 +164,16 @@ export function MediaList() {
 				<div className="relative flex-1 w-full max-w-md">
 					<Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
 					<Input
+						id="media-list-search"
+						data-shortcut-search="true"
 						placeholder="Search your list..."
-						className="pl-10 rounded-full bg-secondary/30"
+						className="pl-10 pr-12 rounded-full bg-secondary/30"
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
 					/>
+					<Kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 sm:inline-flex">
+						/
+					</Kbd>
 				</div>
 				<div className="flex items-center gap-2">
 					<SyncButton />
