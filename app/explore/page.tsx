@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { AppHeader } from "@/components/app-header";
 import { ExploreHub } from "@/components/explore/explore-hub";
 import { PageFrame } from "@/components/page-frame";
+import { AppShell } from "@/components/app-shell";
 
 export const metadata = {
   title: "Explore – AniLog",
@@ -17,13 +18,13 @@ export default async function ExplorePage() {
   if (!session) redirect("/login");
 
   return (
-    <div className="min-h-screen bg-background">
+    <AppShell>
       <AppHeader userName={session.user.name} />
       <PageFrame>
         <Suspense>
           <ExploreHub />
         </Suspense>
       </PageFrame>
-    </div>
+    </AppShell>
   );
 }

@@ -84,8 +84,8 @@ export function MediaRailSkeleton() {
  */
 export function HomeSkeleton({ rails = 7 }: { rails?: number }) {
   return (
-    <div className="min-h-screen bg-background">
-      <div className="sticky top-0 z-50 h-14 w-full border-b bg-background/80 backdrop-blur-md" />
+    <div className="min-h-screen">
+      <div className="sticky top-0 z-50 h-14 w-full border-b bg-app-shell/80 backdrop-blur-md" />
       <div className="container mx-auto space-y-8 px-3 py-6 pb-10 sm:px-4 sm:py-8">
         {Array.from({ length: rails }).map((_, i) => (
           <MediaRailSkeleton key={i} />

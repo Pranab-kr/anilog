@@ -5,6 +5,8 @@
 @custom-variant dark (&:where(.dark, .dark *, .catppuccin, .catppuccin *, .tokyo-night, .tokyo-night *, .dracula, .dracula *, .nord, .nord *, .kanagawa, .kanagawa *, .rose-pine, .rose-pine *, .everforest, .everforest *, .gruvbox, .gruvbox *));
 
 @theme inline {
+  --color-app-shell: var(--app-shell);
+  --color-app-canvas: var(--app-canvas);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
@@ -53,6 +55,16 @@
   --card-shadow:
     0px 2px 3px -1px rgba(0, 0, 0, 0.1), 0px 1px 0px rgba(25, 28, 33, 0.02),
     0px 0px 0px 1px rgba(25, 28, 33, 0.08);
+  /*
+   * App-shell surface. Deliberately NOT --card: in light mode --card and
+   * --background are both pure white, so a shell painted with --card would be
+   * invisible. The shell needs to read as a raised sheet against the page, so
+   * light mode inverts the usual relationship — a tinted page behind a white
+   * sheet — while the dark themes below keep sheet-lighter-than-page.
+   */
+  --app-shell: oklch(1 0 0);
+  --app-canvas: oklch(0.968 0.002 285.8);
+  --app-shell-rail: oklch(0.141 0.005 285.823);
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
@@ -88,6 +100,9 @@
 }
 
 .dark {
+  --app-shell: oklch(0.175 0.005 285.8);
+  --app-canvas: oklch(0.115 0.005 285.8);
+  --app-shell-rail: oklch(0.985 0 0);
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.21 0.006 285.885);
@@ -123,6 +138,9 @@
 
 /* ─── Custom Dark Themes ─── */
 .catppuccin {
+  --app-shell: #1c1c2b;
+  --app-canvas: #101019;
+  --app-shell-rail: #cdd6f4;
   --background: #151522;
   --foreground: #cdd6f4;
   --card: #1c1c2b;
@@ -144,6 +162,9 @@
 }
 
 .tokyo-night {
+  --app-shell: #1c1e30;
+  --app-canvas: #111220;
+  --app-shell-rail: #c0caf5;
   --background: #161826;
   --foreground: #c0caf5;
   --card: #1c1e30;
@@ -165,6 +186,9 @@
 }
 
 .dracula {
+  --app-shell: #282b3c;
+  --app-canvas: #1a1c26;
+  --app-shell-rail: #f8f8f2;
   --background: #222430;
   --foreground: #f8f8f2;
   --card: #282b3c;
@@ -186,6 +210,9 @@
 }
 
 .nord {
+  --app-shell: #2c3242;
+  --app-canvas: #1c202b;
+  --app-shell-rail: #eceff4;
   --background: #242936;
   --foreground: #eceff4;
   --card: #2c3242;
@@ -207,6 +234,9 @@
 }
 
 .kanagawa {
+  --app-shell: #20202d;
+  --app-canvas: #14141c;
+  --app-shell-rail: #dcd7ba;
   --background: #1a1a24;
   --foreground: #dcd7ba;
   --card: #20202d;
@@ -228,6 +258,9 @@
 }
 
 .rose-pine {
+  --app-shell: #1d1b30;
+  --app-canvas: #12111f;
+  --app-shell-rail: #e0def4;
   --background: #171526;
   --foreground: #e0def4;
   --card: #1d1b30;
@@ -249,6 +282,9 @@
 }
 
 .everforest {
+  --app-shell: #2b3337;
+  --app-canvas: #1a1f21;
+  --app-shell-rail: #d3c6aa;
   --background: #242a2d;
   --foreground: #d3c6aa;
   --card: #2b3337;
@@ -270,6 +306,9 @@
 }
 
 .gruvbox {
+  --app-shell: #2b2e2f;
+  --app-canvas: #1a1c1d;
+  --app-shell-rail: #ebdbb2;
   --background: #242728;
   --foreground: #ebdbb2;
   --card: #2b2e2f;
@@ -310,7 +349,12 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply min-w-80 bg-background text-foreground;
+    /*
+     * Canvas, not --background: the contained shell paints --app-shell on top,
+     * and this is what shows in the gutters beside it (and beyond the last
+     * scroll position on overscroll).
+     */
+    @apply min-w-80 bg-app-canvas text-foreground;
   }
   ::selection {
     @apply bg-primary text-primary-foreground;
@@ -375,5 +419,72 @@
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer::after {
     animation: none;
+  }
+}
+
+/*
+ * Contained app shell.
+ *
+ * The app renders as a centered sheet (--app-shell) floating on a recessed
+ * canvas (--app-canvas), with hatched rails marking the sheet's edges. Adapted
+ * from the portfolio's Container/SideScale pattern.
+ *
+ * Two departures from that original, both forced by this app's constraints:
+ *
+ * 1. It uses its own --app-shell/--app-canvas rather than --card/--background.
+ *    In light mode this app sets both --card and --background to pure white,
+ *    so a shell painted with --card would be invisible against the page.
+ *
+ * 2. The rails sit OUTSIDE the sheet rather than inset within it. The portfolio
+ *    is a reading-width site (max-w-4xl) where 32px inset rails cost nothing;
+ *    this app runs data-dense grids up to 7 columns, so inset rails would eat
+ *    64px of grid width at exactly the breakpoints where columns are tightest.
+ */
+.app-shell-canvas {
+  background-color: var(--app-canvas);
+}
+
+.app-shell {
+  background-color: var(--app-shell);
+  position: relative;
+}
+
+/*
+ * Hatched edge rails. Drawn as ::before/::after positioned just outside the
+ * sheet, so they never overlap content.
+ *
+ * Gated on min-width 84rem rather than the shell's own 80rem max-width: the
+ * rails sit *outside* the sheet, so at exactly 80rem they'd extend past the
+ * viewport and cause horizontal overflow (verified — 1440px viewport scrolled
+ * to 1471px). 84rem guarantees 2rem of canvas on each side to draw into.
+ */
+@media (min-width: 84rem) {
+  .app-shell::before,
+  .app-shell::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 2rem;
+    height: 100%;
+    /* Faint by design: this is a boundary marker, not a decorative element. */
+    border-inline: 1px solid color-mix(in oklab, var(--app-shell-rail) 8%, transparent);
+    background-image: repeating-linear-gradient(
+      315deg,
+      color-mix(in oklab, var(--app-shell-rail) 8%, transparent) 0,
+      color-mix(in oklab, var(--app-shell-rail) 8%, transparent) 1px,
+      transparent 0,
+      transparent 50%
+    );
+    background-size: 10px 10px;
+    background-attachment: fixed;
+    pointer-events: none;
+  }
+
+  .app-shell::before {
+    right: 100%;
+  }
+
+  .app-shell::after {
+    left: 100%;
   }
 }

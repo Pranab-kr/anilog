@@ -18,6 +18,7 @@ import {
 import { MediaRailSkeleton } from "@/components/skeletons";
 import { auth } from "@/lib/auth";
 import { getMediaPage } from "@/actions/media";
+import { AppShell } from "@/components/app-shell";
 
 export const metadata = {
   title: "Home – AniLog",
@@ -49,7 +50,7 @@ export default async function HomePage() {
   // the header and page frame paint at once, and rails fill in as their AniList
   // calls resolve rather than all eight blocking on the slowest.
   return (
-    <div className="min-h-screen bg-background">
+    <AppShell>
       <AppHeader userName={session.user.name} />
       <PageFrame>
         <div className="space-y-8">
@@ -86,6 +87,6 @@ export default async function HomePage() {
           </Suspense>
         </div>
       </PageFrame>
-    </div>
+    </AppShell>
   );
 }

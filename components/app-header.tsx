@@ -14,7 +14,7 @@ interface AppHeaderProps {
 
 export function AppHeader({ userName, title }: AppHeaderProps) {
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/70 bg-background/82 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 w-full border-b border-border/70 bg-app-shell/82 backdrop-blur-xl">
       <div className="container mx-auto flex h-14 items-center justify-between px-3 sm:px-4">
         {title ? (
           <div className="flex min-w-0 shrink-0 items-center gap-2">

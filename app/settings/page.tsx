@@ -4,6 +4,7 @@ import { AppHeader } from "@/components/app-header";
 import { PageFrame } from "@/components/page-frame";
 import { SettingsForm } from "@/components/settings-form";
 import { auth } from "@/lib/auth";
+import { AppShell } from "@/components/app-shell";
 
 export const metadata = {
 	title: "Settings – AniLog",
@@ -21,11 +22,11 @@ export default async function SettingsPage() {
 	}
 
 	return (
-		<div className="min-h-screen bg-background">
+		<AppShell>
 			<AppHeader userName={session.user.name} title="Settings" />
 			<PageFrame>
 				<SettingsForm />
 			</PageFrame>
-		</div>
+		</AppShell>
 	);
 }
