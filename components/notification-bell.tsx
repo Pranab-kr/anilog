@@ -69,7 +69,7 @@ export function NotificationBell() {
                   href={item.siteUrl ?? "https://anilist.co/notifications"}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="flex gap-2.5 px-3 py-2 transition-colors hover:bg-muted/60"
+                  className="flex gap-2.5 px-3 py-2 transition-colors hover:bg-foreground/[0.05]"
                 >
                   <div className="relative size-10 shrink-0 overflow-hidden rounded bg-muted">
                     {item.coverImage && (

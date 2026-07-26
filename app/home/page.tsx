@@ -9,13 +9,14 @@ import {
   NewAnimeRail,
   NewMangaRail,
   NextSeasonRail,
+  SpotlightSection,
   ThisSeasonRail,
   TrendingAnimeRail,
   TrendingMangaRail,
   nextSeasonOf,
   seasonOf,
 } from "@/components/home/rails";
-import { MediaRailSkeleton } from "@/components/skeletons";
+import { MediaRailSkeleton, SpotlightSkeleton } from "@/components/skeletons";
 import { auth } from "@/lib/auth";
 import { getMediaPage } from "@/actions/media";
 import { AppShell } from "@/components/app-shell";
@@ -53,38 +54,56 @@ export default async function HomePage() {
     <AppShell>
       <AppHeader userName={session.user.name} />
       <PageFrame>
-        <div className="space-y-8">
+        {/*
+         * Three movements, not one list.
+         *
+         * The page used to be eight `space-y-8` rails in a row, which gave a
+         * returning user no way to tell "what I'm watching" from "what exists"
+         * without reading every heading. Now: the spotlight opens, the user's
+         * own shelf follows, and a single rule hands off to the catalog. The
+         * rule is the only one on the page — it means something precisely
+         * because it isn't repeated between every rail.
+         */}
+        <div className="space-y-10 sm:space-y-12">
+          <Suspense fallback={<SpotlightSkeleton />}>
+            <SpotlightSection />
+          </Suspense>
+
           <Suspense fallback={<MediaRailSkeleton />}>
             <ContinueSection />
           </Suspense>
 
-          <Suspense fallback={<MediaRailSkeleton />}>
-            <AiringSoonRail />
-          </Suspense>
+          <hr className="border-hairline" />
 
-          <Suspense fallback={<MediaRailSkeleton />}>
-            <ThisSeasonRail season={currentSeason} year={currentYear} />
-          </Suspense>
+          <div className="space-y-10 sm:space-y-12">
+            <Suspense fallback={<MediaRailSkeleton />}>
+              <AiringSoonRail />
+            </Suspense>
 
-          <Suspense fallback={<MediaRailSkeleton />}>
-            <TrendingAnimeRail />
-          </Suspense>
+            <Suspense fallback={<MediaRailSkeleton />}>
+              <ThisSeasonRail season={currentSeason} year={currentYear} />
+            </Suspense>
 
-          <Suspense fallback={<MediaRailSkeleton />}>
-            <NextSeasonRail season={next.season} year={next.year} />
-          </Suspense>
+            <Suspense fallback={<MediaRailSkeleton />}>
+              <TrendingAnimeRail />
+            </Suspense>
 
-          <Suspense fallback={<MediaRailSkeleton />}>
-            <TrendingMangaRail />
-          </Suspense>
+            <Suspense fallback={<MediaRailSkeleton />}>
+              <NextSeasonRail season={next.season} year={next.year} />
+            </Suspense>
 
-          <Suspense fallback={<MediaRailSkeleton />}>
-            <NewAnimeRail />
-          </Suspense>
+            <Suspense fallback={<MediaRailSkeleton />}>
+              <TrendingMangaRail />
+            </Suspense>
 
-          <Suspense fallback={<MediaRailSkeleton />}>
-            <NewMangaRail />
-          </Suspense>
+            <Suspense fallback={<MediaRailSkeleton />}>
+              <NewAnimeRail />
+            </Suspense>
+
+            <Suspense fallback={<MediaRailSkeleton />}>
+              <NewMangaRail />
+            </Suspense>
+          </div>
         </div>
       </PageFrame>
     </AppShell>

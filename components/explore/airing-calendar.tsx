@@ -9,6 +9,7 @@ import type { AiringScheduleItem } from "@/actions/explore";
 import { format, startOfWeek, addDays, addWeeks } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { AddMediaModal } from "@/components/add-media-modal";
+import { SectionHeader } from "@/components/section-header";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -69,22 +70,37 @@ export function AiringCalendar() {
     .sort((a, b) => a.airingAt - b.airingAt);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Header — week navigation */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-xl font-bold">Calendar</h2>
-        <div className="flex w-full items-center justify-between gap-1 sm:w-auto">
-          <Button variant="ghost" size="icon" onClick={() => setWeekOffset((w) => w - 1)} className="h-8 w-8">
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="min-w-0 flex-1 text-center text-sm text-muted-foreground sm:min-w-[160px]">
-            {format(weekStart, "MMM d")} – {format(addDays(weekStart, 6), "MMM d, yyyy")}
-          </span>
-          <Button variant="ghost" size="icon" onClick={() => setWeekOffset((w) => w + 1)} className="h-8 w-8">
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
+      <SectionHeader
+        eyebrow="Anime"
+        title="Calendar"
+        size="lg"
+        className="border-b border-hairline pb-4"
+        actions={
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setWeekOffset((w) => w - 1)}
+              aria-label="Previous week"
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            <span className="min-w-[9.5rem] text-center text-meta tabular-nums text-muted-foreground">
+              {format(weekStart, "MMM d")} – {format(addDays(weekStart, 6), "MMM d, yyyy")}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setWeekOffset((w) => w + 1)}
+              aria-label="Next week"
+            >
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+        }
+      />
 
       {/* Day selector tabs */}
       <div className="flex gap-1">
@@ -96,16 +112,25 @@ export function AiringCalendar() {
             <button
               key={day}
               onClick={() => setSelectedDay(i)}
+              aria-pressed={selectedDay === i}
               className={cn(
-                "flex-1 flex flex-col items-center py-2 rounded-xl text-xs font-medium transition-all",
+                "focus-ring flex flex-1 flex-col items-center rounded-xl py-2 text-meta font-medium",
+                "transition-[background-color,color,box-shadow] duration-150 ease-[var(--ease-out-snap)]",
                 selectedDay === i
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted",
-                isToday && selectedDay !== i && "ring-1 ring-primary/50",
+                  ? "bg-primary text-primary-foreground shadow-[0_1px_2px_-1px_rgb(0_0_0/0.28)]"
+                  : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
+                /* Today, when it isn't the selected day, keeps a primary ring
+                   so the week still has an anchor after you navigate away. */
+                isToday && selectedDay !== i && "ring-1 ring-primary/45",
               )}
             >
               <span>{day}</span>
-              <span className={cn("text-[10px] mt-0.5", selectedDay === i ? "opacity-80" : "opacity-60")}>
+              <span
+                className={cn(
+                  "mt-0.5 text-[10px] tabular-nums",
+                  selectedDay === i ? "opacity-80" : "opacity-60",
+                )}
+              >
                 {format(date, "d")}
               </span>
             </button>
@@ -140,7 +165,10 @@ export function AiringCalendar() {
               <div
                 key={item.id}
                 onClick={() => setSelectedItem(item)}
-                className="group relative overflow-hidden rounded-lg bg-card border border-border/50 hover:border-primary/40 transition-all hover:scale-[1.03] hover:shadow-xl cursor-pointer"
+                /* `transition-[transform,box-shadow]`, not `transition-all` —
+                   with 40+ cards in a day view, animating every property on
+                   hover meant the browser checked each one per frame. */
+                className="group relative cursor-pointer overflow-hidden rounded-xl bg-card shadow-rest transition-[transform,box-shadow] duration-300 ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-raised"
               >
                 <div className="relative aspect-[2/3] w-full overflow-hidden bg-muted">
                   {item.media.coverImage.large ? (

@@ -49,7 +49,7 @@ function RatingForm({
   return (
     <DialogContent className="sm:max-w-[420px]">
       <DialogHeader className="min-w-0 pr-8">
-        <div className="mb-2 flex size-9 items-center justify-center rounded-lg bg-yellow-500/15 text-yellow-500">
+        <div className="mb-2 flex size-9 items-center justify-center rounded-lg bg-status-paused/15 text-status-paused">
           <Star className="size-4 fill-current" />
         </div>
         <DialogTitle className="overflow-hidden line-clamp-2 [overflow-wrap:anywhere]">

@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
+import { SPRING_MARKER } from "@/lib/motion";
 import { exploreSearch } from "@/actions/explore";
 import type { ExploreMediaItem } from "@/actions/explore";
 import { ExploreMediaGrid } from "./explore-media-grid";
@@ -103,7 +104,11 @@ export function ExploreSearch() {
           placeholder="Anime, Manga, and More…"
           value={query}
           onChange={(e) => handleChange(e.target.value)}
-          className="pl-10 pr-16 h-11 rounded-xl bg-muted/60 border-border/50 focus-visible:ring-primary/40 text-sm"
+          /* The one field on the page that is the page — sized above the
+             shared `Input` default and left at the theme's own input surface
+             rather than `bg-muted/60`, which most themes define as the card
+             colour and so blended into whatever it sat on. */
+          className="h-12 rounded-xl pl-10 pr-16 text-body sm:h-12"
         />
         <AnimatePresence initial={false}>
           {query && (
@@ -132,17 +137,18 @@ export function ExploreSearch() {
             onClick={() => handleFilter(f)}
             aria-pressed={filter === f}
             className={cn(
-              "relative isolate overflow-hidden rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
+              "focus-ring relative isolate inline-flex h-8 items-center overflow-hidden rounded-full border px-4 text-meta font-medium",
+              "transition-[border-color,color,background-color] duration-150 ease-[var(--ease-out-snap)]",
               filter === f
-                ? "border-primary text-primary-foreground"
-                : "border-border text-muted-foreground hover:border-primary/40",
+                ? "border-transparent text-primary-foreground"
+                : "border-hairline text-muted-foreground hover:border-hairline-strong hover:bg-foreground/[0.04] hover:text-foreground",
             )}
           >
             {filter === f && (
               <motion.span
                 layoutId="explore-search-filter-active"
                 className="absolute inset-0 -z-10 rounded-full bg-primary"
-                transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                transition={SPRING_MARKER}
               />
             )}
             <span className="relative">

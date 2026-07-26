@@ -26,6 +26,7 @@ import {
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { SPRING_MARKER } from "@/lib/motion";
 import { useMobileBreakpoint } from "@/hooks/use-mobile";
 import { useMediaStore } from "@/store/media-store";
 
@@ -170,15 +171,25 @@ export function HeaderActions() {
 	const navItemClass = (active: boolean) =>
 		cn(
 			buttonVariants({ variant: "ghost" }),
-			"relative isolate h-8 min-w-8 gap-1.5 overflow-hidden px-2 text-muted-foreground hover:text-foreground",
+			"relative isolate h-8 min-w-8 gap-1.5 overflow-hidden px-2.5 text-muted-foreground hover:bg-transparent hover:text-foreground",
 			active && "text-foreground",
 		);
 
+	/*
+	 * `bg-foreground/[0.06]` with a hairline, not `bg-muted`.
+	 *
+	 * Most of the themes set `--muted` equal to `--card`, and the header paints
+	 * `--app-shell` (which follows `--background`) — so the active pill was a
+	 * different amount of visible on every theme, and on a few it was a solid
+	 * block that fought the label sitting on it. An alpha on the foreground is
+	 * the same weight everywhere, and the ring gives the pill an edge so it
+	 * reads as a raised token rather than a smudge.
+	 */
 	const activeNavMarker = (
 		<motion.span
 			layoutId="primary-navigation-active"
-			className="absolute inset-0 -z-10 rounded-md bg-muted"
-			transition={{ type: "spring", stiffness: 460, damping: 34 }}
+			className="absolute inset-0 -z-10 rounded-md bg-foreground/[0.06] ring-1 ring-hairline"
+			transition={SPRING_MARKER}
 		/>
 	);
 
@@ -254,7 +265,7 @@ export function HeaderActions() {
 					</nav>
 				)}
 
-				<div className="mx-0.5 hidden h-5 w-px bg-border sm:block" />
+				<div className="mx-1 hidden h-5 w-px bg-hairline-strong sm:block" />
 				<NotificationBell />
 				<ThemeSelector />
 				<div className="hidden sm:block">

@@ -59,7 +59,6 @@ export function SyncButton() {
 	return (
 		<Button
 			variant="outline"
-			size="sm"
 			className="gap-1.5"
 			onClick={syncFromAniListToLibrary}
 			disabled={syncing}

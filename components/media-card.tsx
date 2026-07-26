@@ -22,22 +22,14 @@ import { useMediaStore, statusDisplayMap } from "@/store/media-store"
 import { EditMediaModal } from "@/components/edit-media-modal"
 import { RateCompletionModal } from "@/components/rate-completion-modal"
 import { toast } from "sonner"
-import type { MediaAiringInfo, MediaItem, MediaStatus } from "@/actions/media"
+import type { MediaAiringInfo, MediaItem } from "@/actions/media"
 import Image from "next/image"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { SPRING_COUNTER, SPRING_GENTLE, SPRING_PRESS } from "@/lib/motion"
 
 interface MediaCardProps {
   item: MediaItem
   airingInfo?: MediaAiringInfo
-}
-
-const statusColors: Record<MediaStatus, string> = {
-  watching: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
-  rewatching: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300",
-  completed: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300",
-  paused: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300",
-  dropped: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
-  plan: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
 }
 
 export function MediaCard({ item, airingInfo }: MediaCardProps) {
@@ -107,12 +99,12 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
   return (
     <>
       <motion.article
-        whileHover={shouldReduceMotion ? undefined : { y: -2 }}
-        whileTap={shouldReduceMotion ? undefined : { scale: 0.995 }}
-        transition={{ type: "spring", stiffness: 420, damping: 30 }}
+        whileHover={shouldReduceMotion ? undefined : { y: -3 }}
+        whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
+        transition={SPRING_GENTLE}
         className="h-full"
       >
-        <Card className="group h-full min-w-0 overflow-hidden border-none bg-card/40 py-0 shadow-none transition-[background-color,box-shadow] duration-300 hover:bg-card/60 hover:shadow-minimal dark:bg-card/20">
+        <Card className="group h-full min-w-0 gap-0 border-none bg-card/60 py-0 transition-shadow duration-300 ease-[var(--ease-out-soft)] hover:shadow-raised dark:bg-card/30">
           <CardContent className="flex min-h-[168px] p-0 sm:block sm:min-h-0">
           <div className="relative w-28 shrink-0 overflow-hidden bg-muted sm:aspect-[3/4] sm:w-full">
             {coverImage ? (
@@ -121,7 +113,7 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
                 alt={title}
                 fill
                 sizes="(max-width: 639px) 112px, (min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-                className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                className="object-cover transition-transform duration-500 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]"
               />
             ) : (
               <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
@@ -129,19 +121,41 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
               </div>
             )}
             <div className="absolute top-2 left-2 right-2 flex justify-between items-start">
-              <Badge className={`${statusColors[status]} max-w-[68px] truncate px-1.5 text-[9px] sm:max-w-none sm:px-2 sm:text-xs`}>
+              {/*
+               * The status pill takes its colour from the active theme via
+               * `--status-color` (see the `[data-status]` rules in
+               * globals.css). It was a hardcoded Tailwind ramp —
+               * `bg-blue-100 text-blue-700 dark:bg-blue-900/30` and five more
+               * like it — which meant a stock Tailwind blue chip sat on
+               * gruvbox, everforest, nord and five other palettes that contain
+               * no such blue.
+               */}
+              <Badge
+                variant="status"
+                data-status={status}
+                className="max-w-[72px] truncate px-1.5 sm:max-w-none sm:px-2"
+              >
                 {statusDisplayMap[status]}
               </Badge>
               <DropdownMenu>
-                <DropdownMenuTrigger>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-7 rounded-full bg-black/45 hover:bg-black/65 text-white sm:size-8"
-                    title="Entry actions"
-                  >
-                    <MoreVertical className="size-4" />
-                  </Button>
+                {/*
+                 * `render`, not a nested `<Button>`. Base UI's Trigger renders
+                 * its own `<button>`, so wrapping one inside it produced a
+                 * button within a button — invalid HTML, and two tab stops for
+                 * one control.
+                 */}
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 rounded-full bg-black/50 text-white hover:bg-black/70 sm:size-8"
+                      title="Entry actions"
+                      aria-label={`Actions for ${title}`}
+                    />
+                  }
+                >
+                  <MoreVertical className="size-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => setIsEditOpen(true)} className="gap-2">
@@ -154,13 +168,13 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
               </DropdownMenu>
             </div>
           </div>
-          <div className="flex min-w-0 flex-1 flex-col p-3 sm:block sm:space-y-3 sm:p-4">
-            <h3 className="min-w-0 overflow-hidden text-sm font-bold leading-tight line-clamp-2 [overflow-wrap:anywhere] sm:min-h-10 sm:text-base">
+          <div className="flex min-w-0 flex-1 flex-col p-3 sm:block sm:space-y-3 sm:p-3.5">
+            <h3 className="min-w-0 overflow-hidden text-body font-semibold leading-tight line-clamp-2 [overflow-wrap:anywhere] sm:min-h-10">
               {title}
             </h3>
 
             {episodesBehind !== null && (
-              <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-primary">
+              <div className="mt-2 flex items-center gap-1.5 text-micro font-medium text-status-watching">
                 <Radio className="size-3 shrink-0" />
                 <span>
                   {episodesBehind > 0
@@ -170,10 +184,10 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
               </div>
             )}
 
-            <div className="mt-auto space-y-2 pt-3 sm:mt-0 sm:space-y-1.5 sm:pt-0">
-              <div className="flex items-end justify-between gap-2 text-xs text-muted-foreground">
+            <div className="mt-auto space-y-2 pt-3 sm:mt-0 sm:space-y-2 sm:pt-0">
+              <div className="flex items-end justify-between gap-2 text-meta text-muted-foreground">
                 <div className="min-w-0 space-y-1">
-                  <div className="flex items-center text-sm font-semibold tabular-nums text-foreground sm:text-xs sm:font-normal sm:text-muted-foreground">
+                  <div className="flex items-baseline font-semibold tabular-nums text-foreground">
                     <span className="relative inline-flex h-[1.25em] min-w-[1ch] overflow-hidden">
                       <AnimatePresence mode="popLayout" initial={false}>
                         <motion.span
@@ -181,13 +195,15 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
                           initial={shouldReduceMotion ? false : { opacity: 0, y: -8 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={shouldReduceMotion ? undefined : { opacity: 0, y: 8 }}
-                          transition={{ duration: shouldReduceMotion ? 0 : 0.16 }}
+                          transition={shouldReduceMotion ? { duration: 0 } : SPRING_COUNTER}
                         >
                           {progress}
                         </motion.span>
                       </AnimatePresence>
                     </span>
-                    <span>&nbsp;/ {displayTotal || "?"}</span>
+                    <span className="font-normal text-muted-foreground">
+                      &nbsp;/ {displayTotal || "?"}
+                    </span>
                   </div>
                   {rewatchCount > 0 && (
                     <div className="flex items-center gap-1 text-[10px]">
@@ -206,24 +222,26 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
                     </div>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 items-center gap-1 sm:transition-opacity md:opacity-0 md:group-hover:opacity-100">
+                <div className="flex shrink-0 items-center gap-1 sm:transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-8 rounded-full sm:size-6"
+                    className="size-8 rounded-full sm:size-7"
                     onClick={() => handleProgress(-1)}
                     disabled={progress <= 0}
                     title="Decrease progress"
+                    aria-label={`Decrease progress for ${title}`}
                   >
                     <Minus className="size-3" />
                   </Button>
-                  <motion.div whileTap={shouldReduceMotion ? undefined : { scale: 0.9 }}>
+                  <motion.div whileTap={shouldReduceMotion ? undefined : { scale: 0.9 }} transition={SPRING_PRESS}>
                     <Button
                       size="sm"
-                      className="h-10 min-w-14 rounded-full px-4 text-sm font-semibold sm:size-6 sm:min-w-0 sm:px-0"
+                      className="h-10 min-w-14 rounded-full px-4 text-sm font-semibold sm:size-7 sm:min-w-0 sm:px-0"
                       onClick={() => handleProgress(1)}
                       disabled={displayTotal ? progress >= displayTotal : false}
                       title="Add one to progress"
+                      aria-label={`Add one to progress for ${title}`}
                     >
                       <Plus className="hidden size-3 sm:block" />
                       <span className="sm:hidden">+1</span>
@@ -233,9 +251,9 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
               </div>
               <Progress value={progressPercentage} className="h-1.5" />
               {item.rating != null && (
-                <div className="flex items-center gap-1 text-xs text-yellow-500">
-                  <Star className="size-3 fill-yellow-500" />
-                  <span className="font-medium">{item.rating.toFixed(1)}</span>
+                <div className="flex items-center gap-1 text-meta text-status-paused">
+                  <Star className="size-3 fill-current" />
+                  <span className="font-medium tabular-nums">{item.rating.toFixed(1)}</span>
                   <span className="text-muted-foreground">/10</span>
                 </div>
               )}

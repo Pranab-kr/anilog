@@ -7,6 +7,7 @@ import { Star, Play, BookOpen, Clock, Check, Calendar, Pencil, Plus } from "luci
 import { toast } from "sonner";
 import { mutate } from "swr";
 import { cn } from "@/lib/utils";
+import { SPRING_GENTLE } from "@/lib/motion";
 import type { ExploreMediaItem } from "@/actions/explore";
 import { Badge } from "@/components/ui/badge";
 import { useUserMediaStatuses } from "@/hooks/use-user-media-statuses";
@@ -26,6 +27,53 @@ function formatAiringTime(seconds: number): string {
   return `${hours}h`;
 }
 
+/**
+ * One button in the hover action bar.
+ *
+ * Uses a native `title` rather than a rendered tooltip. The previous version
+ * built a positioned `<span>` tooltip per action — four extra elements on every
+ * card, so the explore grid carried ~120 of them for text that is only ever
+ * read one at a time. The `aria-label` is what actually matters for
+ * accessibility here; `title` is the pointer-user convenience on top.
+ */
+function QuickAction({
+  label,
+  active,
+  activeClassName,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  active?: boolean;
+  activeClassName?: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={active}
+      title={label}
+      disabled={disabled}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+      className={cn(
+        "focus-ring-inset flex h-7 flex-1 items-center justify-center rounded-md text-white",
+        "bg-white/15 transition-[background-color,color,transform] duration-150 ease-[var(--ease-out-snap)]",
+        "hover:bg-white/28 active:scale-90 disabled:opacity-50",
+        active && activeClassName,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function ExploreMediaCard({
   item,
   onAddToList,
@@ -42,15 +90,6 @@ export function ExploreMediaCard({
   const [isActionLoading, setIsActionLoading] = useState(false);
 
   const fetchMedia = useMediaStore((state) => state.fetchMedia);
-
-  const statusColor: Record<string, string> = {
-    watching: "bg-blue-500",
-    completed: "bg-green-500",
-    plan: "bg-yellow-500",
-    dropped: "bg-red-500",
-    paused: "bg-orange-500",
-    rewatching: "bg-purple-500",
-  };
 
   const handleQuickAction = async (statusToSet: MediaStatus) => {
     if (isActionLoading) return;
@@ -118,15 +157,13 @@ export function ExploreMediaCard({
   return (
     <motion.div
       className={cn(
-        "group relative overflow-hidden rounded-lg cursor-pointer",
-        "bg-card border border-border/50 shadow-none",
-        "transition-[border-color,box-shadow] duration-300 hover:shadow-minimal hover:border-primary/40",
-        "hover:z-10",
+        "focus-ring-inset group relative cursor-pointer overflow-hidden rounded-xl bg-card",
+        "shadow-rest transition-shadow duration-300 ease-[var(--ease-out-soft)] hover:z-10 hover:shadow-raised",
         className,
       )}
-      whileHover={shouldReduceMotion ? undefined : { y: -2 }}
-      whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
-      transition={{ type: "spring", stiffness: 400, damping: 30 }}
+      whileHover={shouldReduceMotion ? undefined : { y: -3 }}
+      whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
+      transition={SPRING_GENTLE}
       onClick={() => onAddToList?.(item)}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
@@ -146,43 +183,42 @@ export function ExploreMediaCard({
             alt={title}
             fill
             sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 15vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
+            className="object-cover transition-transform duration-500 ease-[var(--ease-out-soft)] group-hover:scale-[1.06]"
             unoptimized
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center bg-muted">
             {isAnime ? (
-              <Play className="h-8 w-8 text-muted-foreground" />
+              <Play className="size-7 text-muted-foreground" />
             ) : (
-              <BookOpen className="h-8 w-8 text-muted-foreground" />
+              <BookOpen className="size-7 text-muted-foreground" />
             )}
           </div>
         )}
 
-        {/* Dark gradient overlay on hover */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/0 to-black/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-
         {/*
-         * Score and airing chips deliberately avoid `backdrop-blur`.
+         * Score chip. Deliberately avoids `backdrop-blur`.
          *
-         * These two are always visible, so with ~30 cards on screen every
-         * scrolled frame had to re-snapshot and blur the backdrop behind 60+
-         * elements. Measured on the home rails, that alone took frames from
-         * 16.7ms to ~28ms whenever the pointer sat over a card — the page
-         * scrolled at roughly half rate. The chips already sit on 80% black,
-         * which is opaque enough to carry the text on its own.
+         * It's always visible, so with ~30 cards on screen every scrolled frame
+         * had to re-snapshot and blur the backdrop behind 60+ elements.
+         * Measured on the home rails, that alone took frames from 16.7ms to
+         * ~28ms whenever the pointer sat over a card — the page scrolled at
+         * roughly half rate. An opaque scrim carries the text on its own.
+         *
+         * The star takes its colour from `--status-paused`, the theme's own
+         * amber, rather than a stock `yellow-400` that belonged to none of them.
          */}
         {score !== null && (
-          <div className="absolute top-1.5 left-1.5 flex items-center gap-0.5 bg-black/80 text-yellow-400 text-xs font-semibold rounded-full px-1.5 py-0.5">
-            <Star className="h-3 w-3 fill-yellow-400" />
-            <span>{score}%</span>
+          <div className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-1.5 py-0.5 text-micro font-semibold tabular-nums text-white">
+            <Star className="size-2.5 fill-status-paused text-status-paused" />
+            {score}
           </div>
         )}
 
-        {/* Next airing badge */}
+        {/* Next airing. Steps aside for the action bar on hover. */}
         {item.nextAiringEpisode && (
-          <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center gap-1 bg-black/85 text-white text-[10px] rounded px-1.5 py-0.5">
-            <Clock className="h-2.5 w-2.5 shrink-0 text-blue-400" />
+          <div className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-1 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] text-white transition-opacity duration-200 md:group-hover:opacity-0">
+            <Clock className="size-2.5 shrink-0 text-status-watching" />
             <span className="truncate">
               Ep {item.nextAiringEpisode.episode} in{" "}
               {formatAiringTime(item.nextAiringEpisode.timeUntilAiring)}
@@ -195,7 +231,7 @@ export function ExploreMediaCard({
           type="button"
           aria-label={userStatus ? `Edit ${title}` : `Add ${title} to list`}
           title={userStatus ? "Edit entry" : "Add to list"}
-          className="absolute right-1.5 top-1.5 z-20 flex size-9 items-center justify-center rounded-full bg-black/80 text-white shadow-md sm:size-8 md:hidden"
+          className="focus-ring-inset absolute right-1.5 top-1.5 z-20 flex size-8 items-center justify-center rounded-full bg-black/70 text-white shadow-md active:scale-90 md:hidden"
           onClick={(event) => {
             event.stopPropagation();
             onAddToList?.(item);
@@ -204,105 +240,76 @@ export function ExploreMediaCard({
           {userStatus ? <Pencil className="size-3.5" /> : <Plus className="size-4" />}
         </button>
 
-        {/* Hover: Quick Actions Column (Play, Check, Calendar, Pencil) */}
-        <div className="absolute right-2 bottom-3 z-20 hidden flex-col gap-1.5 opacity-0 transition-all duration-300 group-hover:opacity-100 md:flex">
-          <div className="relative flex items-center justify-end group/btn">
-            <span className="absolute right-full mr-2 px-2.5 py-1 bg-black/85 backdrop-blur-sm text-white text-[11px] font-semibold rounded pointer-events-none opacity-0 group-hover/btn:opacity-100 transition-opacity duration-200 whitespace-nowrap shadow-lg select-none">
-              Set to Watching
-            </span>
-            <button
-              aria-label={`Set ${title} to Watching`}
-              className={cn(
-                "size-9 sm:size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
-                userStatus === "watching" && "ring-2 ring-blue-400 bg-blue-500/80"
-              )}
-              disabled={isActionLoading}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleQuickAction("watching");
-              }}
-            >
-              <Play className="size-3.5 fill-white text-white" />
-            </button>
-          </div>
-
-          <div className="relative flex items-center justify-end group/btn">
-            <span className="absolute right-full mr-2 px-2.5 py-1 bg-black/85 backdrop-blur-sm text-white text-[11px] font-semibold rounded pointer-events-none opacity-0 group-hover/btn:opacity-100 transition-opacity duration-200 whitespace-nowrap shadow-lg select-none">
-              Set to Completed
-            </span>
-            <button
-              aria-label={`Set ${title} to Completed`}
-              className={cn(
-                "size-9 sm:size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
-                userStatus === "completed" && "ring-2 ring-green-400 bg-green-500/80"
-              )}
-              disabled={isActionLoading}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleQuickAction("completed");
-              }}
-            >
-              <Check className="size-3.5 text-white" />
-            </button>
-          </div>
-
-          <div className="relative flex items-center justify-end group/btn">
-            <span className="absolute right-full mr-2 px-2.5 py-1 bg-black/85 backdrop-blur-sm text-white text-[11px] font-semibold rounded pointer-events-none opacity-0 group-hover/btn:opacity-100 transition-opacity duration-200 whitespace-nowrap shadow-lg select-none">
-              Plan to Watch
-            </span>
-            <button
-              aria-label={`Set ${title} to Plan to Watch`}
-              className={cn(
-                "size-9 sm:size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
-                userStatus === "plan" && "ring-2 ring-yellow-400 bg-yellow-500/80"
-              )}
-              disabled={isActionLoading}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleQuickAction("plan");
-              }}
-            >
-              <Calendar className="size-3.5 text-white" />
-            </button>
-          </div>
-
-          <div className="relative flex items-center justify-end group/btn">
-            <span className="absolute right-full mr-2 px-2.5 py-1 bg-black/85 backdrop-blur-sm text-white text-[11px] font-semibold rounded pointer-events-none opacity-0 group-hover/btn:opacity-100 transition-opacity duration-200 whitespace-nowrap shadow-lg select-none">
-              Edit Entry
-            </span>
-            <button
-              aria-label={`Edit ${title}`}
-              className="size-9 sm:size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200"
-              disabled={isActionLoading}
-              onClick={(e) => {
-                e.stopPropagation();
-                onAddToList?.(item);
-              }}
-            >
-              <Pencil className="size-3.5 text-white" />
-            </button>
-          </div>
+        {/*
+         * Hover actions.
+         *
+         * These were a vertical stack of four black circles pinned to the right
+         * edge, each with its own rendered tooltip — a column of floating dots
+         * over the artwork that read as clutter and hid a third of the cover.
+         * A single bar rising from the bottom edge, on a scrim the poster
+         * already fades into, is the same four actions in a shape that belongs
+         * to the card.
+         *
+         * `translate` and `opacity` only, so the whole reveal composites.
+         */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 md:block"
+        />
+        <div className="absolute inset-x-0 bottom-0 z-20 hidden translate-y-2 gap-1 p-1.5 opacity-0 transition-[opacity,transform] duration-200 ease-[var(--ease-out-soft)] group-hover:translate-y-0 group-hover:opacity-100 md:flex">
+          <QuickAction
+            label="Set to Watching"
+            active={userStatus === "watching"}
+            activeClassName="bg-status-watching text-background hover:bg-status-watching"
+            disabled={isActionLoading}
+            onClick={() => handleQuickAction("watching")}
+          >
+            <Play className="size-3.5 fill-current" />
+          </QuickAction>
+          <QuickAction
+            label="Set to Completed"
+            active={userStatus === "completed"}
+            activeClassName="bg-status-completed text-background hover:bg-status-completed"
+            disabled={isActionLoading}
+            onClick={() => handleQuickAction("completed")}
+          >
+            <Check className="size-3.5" />
+          </QuickAction>
+          <QuickAction
+            label="Plan to Watch"
+            active={userStatus === "plan"}
+            activeClassName="bg-status-plan text-background hover:bg-status-plan"
+            disabled={isActionLoading}
+            onClick={() => handleQuickAction("plan")}
+          >
+            <Calendar className="size-3.5" />
+          </QuickAction>
+          <QuickAction
+            label="Edit entry"
+            disabled={isActionLoading}
+            onClick={() => onAddToList?.(item)}
+          >
+            <Pencil className="size-3.5" />
+          </QuickAction>
         </div>
       </div>
 
       {/* Info */}
-      <div className="p-2 min-h-[52px] flex flex-col justify-start">
+      <div className="flex min-h-[54px] flex-col justify-start p-2.5">
         <div className="flex min-w-0 items-start gap-1.5">
           {userStatus && (
             <span
-              className={cn(
-                "size-2 rounded-full mt-1.5 shrink-0",
-                statusColor[userStatus] ?? "bg-gray-400"
-              )}
+              data-status={userStatus}
+              className="status-dot mt-1.5 size-2 shrink-0 rounded-full"
               title={statusDisplayMap[userStatus as MediaStatus] || "In List"}
             />
           )}
-          <p className="min-w-0 flex-1 overflow-hidden text-xs font-medium leading-snug text-foreground line-clamp-2 [overflow-wrap:anywhere]">
+          <p className="line-clamp-2 min-w-0 flex-1 overflow-hidden text-meta font-medium leading-snug text-foreground [overflow-wrap:anywhere]">
             {title}
           </p>
         </div>
         {item.format && (
-          <Badge variant="secondary" className="mt-1 text-[10px] h-4 px-1.5 w-fit">
+          <Badge variant="secondary" className="mt-1.5 h-4 w-fit px-1.5 text-[10px]">
             {item.format.replace(/_/g, " ")}
           </Badge>
         )}

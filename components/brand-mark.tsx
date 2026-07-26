@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
+import { SPRING_GENTLE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export function BrandMark({ className }: { className?: string }) {
@@ -12,7 +13,7 @@ export function BrandMark({ className }: { className?: string }) {
       initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.86, rotate: -18 }}
       animate={{ opacity: 1, scale: 1, rotate: 0 }}
       whileHover={shouldReduceMotion ? undefined : { rotate: 14, scale: 1.04 }}
-      transition={{ type: "spring", stiffness: 380, damping: 24 }}
+      transition={SPRING_GENTLE}
       className={cn("relative block size-8 shrink-0", className)}
     >
       <span className="absolute inset-0 rounded-full border border-primary/20 bg-primary/5" />

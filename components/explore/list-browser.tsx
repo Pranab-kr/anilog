@@ -9,6 +9,7 @@ import {
   type SortOptionItem,
 } from "./sort-drawer";
 import { AddMediaModal } from "@/components/add-media-modal";
+import { SectionHeader } from "@/components/section-header";
 
 export type ListSort = "POPULARITY_DESC" | "SCORE_DESC" | "TRENDING_DESC" | "START_DATE_DESC";
 
@@ -77,16 +78,21 @@ export function ListBrowser({
   }, [fetchFn, sort]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">{title}</h2>
-        {defaultSort && (
-          <SortTriggerButton
-            onClick={() => setSortOpen(true)}
-            label={LIST_SORT_OPTIONS.find((o) => o.value === sort)?.label}
-          />
-        )}
-      </div>
+    <div className="space-y-5">
+      <SectionHeader
+        eyebrow={mediaType === "manga" ? "Manga" : "Anime"}
+        title={title}
+        size="lg"
+        actions={
+          defaultSort ? (
+            <SortTriggerButton
+              onClick={() => setSortOpen(true)}
+              label={LIST_SORT_OPTIONS.find((o) => o.value === sort)?.label}
+            />
+          ) : null
+        }
+        className="border-b border-hairline pb-4"
+      />
 
       <ExploreMediaGrid
         items={items}
