@@ -10,7 +10,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { MediaSort, MediaStatus } from "@/actions/media";
 import { MediaCard } from "@/components/media-card";
-import { MediaCardGridSkeleton } from "@/components/skeletons";
+import { MediaListGridSkeleton } from "@/components/skeletons";
 import { SyncButton } from "@/components/sync-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +29,7 @@ import {
 	PaginationNext,
 	PaginationPrevious,
 } from "@/components/ui/pagination";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaAiringInfo } from "@/hooks/use-media-airing-info";
 import { cn } from "@/lib/utils";
 import { statusDisplayMap, useMediaStore } from "@/store/media-store";
@@ -267,12 +268,21 @@ export function MediaList() {
 				<motion.div
 					initial={shouldReduceMotion ? false : { opacity: 0 }}
 					animate={{ opacity: 1 }}
+					className="space-y-6"
 				>
-					{/* Column ramp must match the real grid below, or the swap jumps. */}
-					<MediaCardGridSkeleton
-						count={12}
-						className="grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
-					/>
+					{/*
+					 * Only reserve the pagination strip when a previous fetch already
+					 * proved the list spans multiple pages — on a first load we don't
+					 * know, and a placeholder for a strip that never renders shifts the
+					 * grid up just as badly as a missing one shifts it down.
+					 */}
+					{totalPages > 1 && (
+						<div className="mx-auto flex h-9 max-w-4xl items-center justify-center">
+							<Skeleton className="h-8 w-56 rounded-md" />
+						</div>
+					)}
+					{/* Shape and column ramp must match the real grid below. */}
+					<MediaListGridSkeleton count={12} />
 				</motion.div>
 			) : (
 				<>
