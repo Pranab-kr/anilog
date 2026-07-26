@@ -102,13 +102,10 @@ export function ExploreMediaCard({
         }
       }
 
-      // Revalidate store & SWR cache
+      // Revalidate store & SWR cache. The mutate above was optimistic, so this
+      // is the authoritative refetch — one is enough.
       void mutate("user-media-statuses");
       void fetchMedia();
-      setTimeout(() => {
-        void mutate("user-media-statuses");
-        void fetchMedia();
-      }, 1500);
     } catch (err) {
       console.error("Quick action error:", err);
       toast.error("An error occurred during quick action");
@@ -122,12 +119,12 @@ export function ExploreMediaCard({
     <motion.div
       className={cn(
         "group relative overflow-hidden rounded-lg cursor-pointer",
-        "bg-card border border-border/50",
-        "transition-[border-color,box-shadow] duration-300 hover:shadow-2xl hover:border-primary/40",
+        "bg-card border border-border/50 shadow-none",
+        "transition-[border-color,box-shadow] duration-300 hover:shadow-minimal hover:border-primary/40",
         "hover:z-10",
         className,
       )}
-      whileHover={shouldReduceMotion ? undefined : { y: -4, scale: 1.01 }}
+      whileHover={shouldReduceMotion ? undefined : { y: -2 }}
       whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
       transition={{ type: "spring", stiffness: 400, damping: 30 }}
       onClick={() => onAddToList?.(item)}

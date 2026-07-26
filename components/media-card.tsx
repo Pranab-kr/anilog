@@ -107,12 +107,12 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
   return (
     <>
       <motion.article
-        whileHover={shouldReduceMotion ? undefined : { y: -4 }}
+        whileHover={shouldReduceMotion ? undefined : { y: -2 }}
         whileTap={shouldReduceMotion ? undefined : { scale: 0.995 }}
         transition={{ type: "spring", stiffness: 420, damping: 30 }}
         className="h-full"
       >
-        <Card className="group h-full min-w-0 overflow-hidden border-none bg-card/40 py-0 transition-[background-color,box-shadow] hover:bg-card/60 hover:shadow-xl dark:bg-card/20">
+        <Card className="group h-full min-w-0 overflow-hidden border-none bg-card/40 py-0 shadow-none transition-[background-color,box-shadow] duration-300 hover:bg-card/60 hover:shadow-minimal dark:bg-card/20">
           <CardContent className="flex min-h-[168px] p-0 sm:block sm:min-h-0">
           <div className="relative w-28 shrink-0 overflow-hidden bg-muted sm:aspect-[3/4] sm:w-full">
             {coverImage ? (

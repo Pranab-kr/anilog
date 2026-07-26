@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Compass, Keyboard, Plus, Settings, Tv } from "lucide-react";
+import { BookOpen, Compass, Home, Keyboard, Plus, Settings, Tv } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -8,6 +8,7 @@ import { motion } from "motion/react";
 import type { MediaType } from "@/actions/media";
 import { AddMediaModal } from "@/components/add-media-modal";
 import { KeyboardShortcutsDialog } from "@/components/keyboard-shortcuts-dialog";
+import { NotificationBell } from "@/components/notification-bell";
 import { buttonVariants } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
@@ -121,6 +122,7 @@ export function HeaderActions() {
         clearGoSequence();
 
         const destinations: Record<string, () => void> = {
+          h: () => router.push("/home"),
           a: () => navigateToList("anime"),
           m: () => navigateToList("manga"),
           e: () => router.push("/explore"),
@@ -173,6 +175,16 @@ export function HeaderActions() {
     <>
       <div className="flex min-w-0 items-center gap-0.5">
         <nav className="flex items-center gap-0.5" aria-label="Primary navigation">
+          <Link
+            href="/home"
+            className={navItemClass(pathname === "/home")}
+            title="Home"
+            aria-current={pathname === "/home" ? "page" : undefined}
+          >
+            {pathname === "/home" && activeNavMarker}
+            <Home className="size-4" />
+            <span className="hidden xl:inline">Home</span>
+          </Link>
           <button
             type="button"
             className={navItemClass(pathname === "/" && activeMediaType === "anime")}
@@ -217,6 +229,7 @@ export function HeaderActions() {
         </nav>
 
         <div className="mx-0.5 hidden h-5 w-px bg-border sm:block" />
+        <NotificationBell />
         <ThemeSelector />
         <div className="hidden sm:block">
           <Tooltip>

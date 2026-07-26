@@ -27,6 +27,7 @@ const shortcutGroups = [
   {
     label: "Go to",
     shortcuts: [
+      { description: "Home", keys: ["G", "H"] },
       { description: "Anime list", keys: ["G", "A"] },
       { description: "Manga list", keys: ["G", "M"] },
       { description: "Explore", keys: ["G", "E"] },

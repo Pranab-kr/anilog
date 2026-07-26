@@ -3,6 +3,20 @@
 import { anilistFetch } from "@/lib/anilist/client";
 
 /* ================================================================
+   CACHE TTLs
+
+   AniList allows ~90 req/min (currently degraded to ~30), and these are
+   public reads shared by every user, so caching them at the data layer cuts
+   both latency and rate-limit pressure. Search is deliberately uncached —
+   the key space is unbounded.
+   ================================================================ */
+
+/** Charts, seasonal lists, trending — reorder slowly. */
+const CATALOG_TTL = 60 * 60;
+/** Airing times — should stay fresh enough for a countdown. */
+const SCHEDULE_TTL = 15 * 60;
+
+/* ================================================================
    TYPES
    ================================================================ */
 
@@ -43,7 +57,13 @@ export interface AiringScheduleItem {
   };
 }
 
-type SortOption = "POPULARITY_DESC" | "SCORE_DESC" | "START_DATE" | "END_DATE";
+type SortOption =
+  | "POPULARITY_DESC"
+  | "SCORE_DESC"
+  | "TRENDING_DESC"
+  | "START_DATE"
+  | "START_DATE_DESC"
+  | "END_DATE";
 
 /* ================================================================
    MEDIA FRAGMENT
@@ -96,6 +116,8 @@ export async function getSeasonalAnime(
         }
       }`,
       { season, year, sort: [sort], page, perPage },
+      undefined,
+      { revalidate: CATALOG_TTL },
     );
     return { success: true, data: data.Page.media, hasNextPage: data.Page.pageInfo.hasNextPage };
   } catch (error) {
@@ -122,6 +144,8 @@ export async function getTopMedia(
         }
       }`,
       { type, sort: [sort], page, perPage },
+      undefined,
+      { revalidate: CATALOG_TTL },
     );
     return { success: true, data: data.Page.media, hasNextPage: data.Page.pageInfo.hasNextPage };
   } catch (error) {
@@ -132,20 +156,23 @@ export async function getTopMedia(
 export async function getAiringAnime(
   page = 1,
   perPage = 30,
+  sort: SortOption = "POPULARITY_DESC",
 ): Promise<{ success: boolean; data?: ExploreMediaItem[]; hasNextPage?: boolean; error?: string }> {
   try {
     const data = await anilistFetch<{
       Page: { pageInfo: { hasNextPage: boolean }; media: ExploreMediaItem[] };
     }>(
-      `query ($page: Int!, $perPage: Int!) {
+      `query ($page: Int!, $perPage: Int!, $sort: [MediaSort]!) {
         Page(page: $page, perPage: $perPage) {
           pageInfo { hasNextPage }
-          media(type: ANIME, status: RELEASING, sort: POPULARITY_DESC, isAdult: false) {
+          media(type: ANIME, status: RELEASING, sort: $sort, isAdult: false) {
             ${EXPLORE_MEDIA_FRAGMENT}
           }
         }
       }`,
-      { page, perPage },
+      { page, perPage, sort: [sort] },
+      undefined,
+      { revalidate: CATALOG_TTL },
     );
     return { success: true, data: data.Page.media, hasNextPage: data.Page.pageInfo.hasNextPage };
   } catch (error) {
@@ -156,20 +183,23 @@ export async function getAiringAnime(
 export async function getUpcomingAnime(
   page = 1,
   perPage = 30,
+  sort: SortOption = "POPULARITY_DESC",
 ): Promise<{ success: boolean; data?: ExploreMediaItem[]; hasNextPage?: boolean; error?: string }> {
   try {
     const data = await anilistFetch<{
       Page: { pageInfo: { hasNextPage: boolean }; media: ExploreMediaItem[] };
     }>(
-      `query ($page: Int!, $perPage: Int!) {
+      `query ($page: Int!, $perPage: Int!, $sort: [MediaSort]!) {
         Page(page: $page, perPage: $perPage) {
           pageInfo { hasNextPage }
-          media(type: ANIME, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) {
+          media(type: ANIME, status: NOT_YET_RELEASED, sort: $sort, isAdult: false) {
             ${EXPLORE_MEDIA_FRAGMENT}
           }
         }
       }`,
-      { page, perPage },
+      { page, perPage, sort: [sort] },
+      undefined,
+      { revalidate: CATALOG_TTL },
     );
     return { success: true, data: data.Page.media, hasNextPage: data.Page.pageInfo.hasNextPage };
   } catch (error) {
@@ -180,20 +210,23 @@ export async function getUpcomingAnime(
 export async function getTopMovies(
   page = 1,
   perPage = 30,
+  sort: SortOption = "POPULARITY_DESC",
 ): Promise<{ success: boolean; data?: ExploreMediaItem[]; hasNextPage?: boolean; error?: string }> {
   try {
     const data = await anilistFetch<{
       Page: { pageInfo: { hasNextPage: boolean }; media: ExploreMediaItem[] };
     }>(
-      `query ($page: Int!, $perPage: Int!) {
+      `query ($page: Int!, $perPage: Int!, $sort: [MediaSort]!) {
         Page(page: $page, perPage: $perPage) {
           pageInfo { hasNextPage }
-          media(type: ANIME, format: MOVIE, sort: POPULARITY_DESC, isAdult: false) {
+          media(type: ANIME, format: MOVIE, sort: $sort, isAdult: false) {
             ${EXPLORE_MEDIA_FRAGMENT}
           }
         }
       }`,
-      { page, perPage },
+      { page, perPage, sort: [sort] },
+      undefined,
+      { revalidate: CATALOG_TTL },
     );
     return { success: true, data: data.Page.media, hasNextPage: data.Page.pageInfo.hasNextPage };
   } catch (error) {
@@ -204,20 +237,23 @@ export async function getTopMovies(
 export async function getPublishingManga(
   page = 1,
   perPage = 30,
+  sort: SortOption = "POPULARITY_DESC",
 ): Promise<{ success: boolean; data?: ExploreMediaItem[]; hasNextPage?: boolean; error?: string }> {
   try {
     const data = await anilistFetch<{
       Page: { pageInfo: { hasNextPage: boolean }; media: ExploreMediaItem[] };
     }>(
-      `query ($page: Int!, $perPage: Int!) {
+      `query ($page: Int!, $perPage: Int!, $sort: [MediaSort]!) {
         Page(page: $page, perPage: $perPage) {
           pageInfo { hasNextPage }
-          media(type: MANGA, status: RELEASING, sort: POPULARITY_DESC, isAdult: false) {
+          media(type: MANGA, status: RELEASING, sort: $sort, isAdult: false) {
             ${EXPLORE_MEDIA_FRAGMENT}
           }
         }
       }`,
-      { page, perPage },
+      { page, perPage, sort: [sort] },
+      undefined,
+      { revalidate: CATALOG_TTL },
     );
     return { success: true, data: data.Page.media, hasNextPage: data.Page.pageInfo.hasNextPage };
   } catch (error) {
@@ -228,24 +264,108 @@ export async function getPublishingManga(
 export async function getUpcomingManga(
   page = 1,
   perPage = 30,
+  sort: SortOption = "POPULARITY_DESC",
 ): Promise<{ success: boolean; data?: ExploreMediaItem[]; hasNextPage?: boolean; error?: string }> {
   try {
     const data = await anilistFetch<{
       Page: { pageInfo: { hasNextPage: boolean }; media: ExploreMediaItem[] };
     }>(
-      `query ($page: Int!, $perPage: Int!) {
+      `query ($page: Int!, $perPage: Int!, $sort: [MediaSort]!) {
         Page(page: $page, perPage: $perPage) {
           pageInfo { hasNextPage }
-          media(type: MANGA, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) {
+          media(type: MANGA, status: NOT_YET_RELEASED, sort: $sort, isAdult: false) {
             ${EXPLORE_MEDIA_FRAGMENT}
           }
         }
       }`,
-      { page, perPage },
+      { page, perPage, sort: [sort] },
+      undefined,
+      { revalidate: CATALOG_TTL },
     );
     return { success: true, data: data.Page.media, hasNextPage: data.Page.pageInfo.hasNextPage };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : "Failed to fetch upcoming manga" };
+  }
+}
+
+/** Trending right now — AniList's own TRENDING_DESC ranking. */
+export async function getTrendingMedia(
+  type: "ANIME" | "MANGA",
+  page = 1,
+  perPage = 20,
+): Promise<{ success: boolean; data?: ExploreMediaItem[]; hasNextPage?: boolean; error?: string }> {
+  return getTopMedia(type, "TRENDING_DESC", page, perPage);
+}
+
+/** Newest entries in AniList's database — highest ids first. */
+export async function getRecentlyAdded(
+  type: "ANIME" | "MANGA",
+  page = 1,
+  perPage = 20,
+): Promise<{ success: boolean; data?: ExploreMediaItem[]; hasNextPage?: boolean; error?: string }> {
+  try {
+    const data = await anilistFetch<{
+      Page: { pageInfo: { hasNextPage: boolean }; media: ExploreMediaItem[] };
+    }>(
+      `query ($type: MediaType!, $page: Int!, $perPage: Int!) {
+        Page(page: $page, perPage: $perPage) {
+          pageInfo { hasNextPage }
+          media(type: $type, sort: ID_DESC, isAdult: false) {
+            ${EXPLORE_MEDIA_FRAGMENT}
+          }
+        }
+      }`,
+      { type, page, perPage },
+      undefined,
+      { revalidate: CATALOG_TTL },
+    );
+    return { success: true, data: data.Page.media, hasNextPage: data.Page.pageInfo.hasNextPage };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Failed to fetch recently added" };
+  }
+}
+
+/**
+ * Anime airing within the next `hours`, soonest first.
+ * Sorted by AniList so the rail leads with whatever airs next.
+ */
+export async function getAiringSoon(
+  hours = 48,
+  perPage = 20,
+): Promise<{ success: boolean; data?: ExploreMediaItem[]; error?: string }> {
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const data = await anilistFetch<{
+      Page: { airingSchedules: Array<{ media: ExploreMediaItem | null }> };
+    }>(
+      `query ($from: Int!, $to: Int!, $perPage: Int!) {
+        Page(page: 1, perPage: $perPage) {
+          airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) {
+            media {
+              ${EXPLORE_MEDIA_FRAGMENT}
+            }
+          }
+        }
+      }`,
+      { from: now, to: now + hours * 3600, perPage },
+      undefined,
+      { revalidate: SCHEDULE_TTL },
+    );
+
+    // A schedule can carry adult media, and the same show can appear twice if it
+    // airs more than once in the window — dedupe by media id.
+    const seen = new Set<number>();
+    const items: ExploreMediaItem[] = [];
+    for (const schedule of data.Page.airingSchedules) {
+      const item = schedule.media;
+      if (!item || seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push(item);
+    }
+
+    return { success: true, data: items };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Failed to fetch airing soon" };
   }
 }
 
@@ -284,6 +404,8 @@ export async function getAiringSchedule(
           }
         }`,
         { weekStart, weekEnd, page },
+        undefined,
+        { revalidate: SCHEDULE_TTL },
       );
       all.push(...data.Page.airingSchedules);
       hasMore = data.Page.pageInfo.hasNextPage;

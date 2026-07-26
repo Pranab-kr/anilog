@@ -10,6 +10,7 @@ import {
 	RefreshCw,
 	Trash2,
 	Unlink,
+	Upload,
 	LogOut,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -23,6 +24,8 @@ import {
 	importPublicAniListList,
 } from "@/actions/anilist-import";
 import { deleteAllMedia } from "@/actions/media";
+import { exportAniListLibrary, exportLocalLibrary } from "@/actions/export";
+import type { ExportFormat } from "@/lib/export/serializers";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -48,6 +51,12 @@ import { useMediaStore } from "@/store/media-store";
 
 const CONFIRM_WORD = "DELETE";
 
+const EXPORT_FORMATS: { label: string; value: ExportFormat }[] = [
+	{ label: "JSON", value: "json" },
+	{ label: "CSV", value: "csv" },
+	{ label: "MAL XML", value: "xml" },
+];
+
 export function SettingsForm() {
 	const {
 		connection,
@@ -59,6 +68,32 @@ export function SettingsForm() {
 	const router = useRouter();
 
 	const [loggingOut, setLoggingOut] = useState(false);
+
+	const [exportSource, setExportSource] = useState<"local" | "anilist">("local");
+	const [exporting, setExporting] = useState<ExportFormat | null>(null);
+
+	const handleExport = async (format: ExportFormat) => {
+		setExporting(format);
+		const result =
+			exportSource === "anilist"
+				? await exportAniListLibrary(format)
+				: await exportLocalLibrary(format);
+		setExporting(null);
+
+		if (!result.success || !result.data) {
+			toast.error(result.error ?? "Export failed");
+			return;
+		}
+
+		const { content, filename, mimeType } = result.data;
+		const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = filename;
+		anchor.click();
+		URL.revokeObjectURL(url);
+		toast.success(`Exported ${filename}`);
+	};
 
 	const handleLogout = async () => {
 		setLoggingOut(true);
@@ -485,7 +520,80 @@ export function SettingsForm() {
 				</CardContent>
 			</Card>
 
-			{/* Card 3: Danger Zone / Clear List */}
+			{/* Card 3: Export Library */}
+			<Card className="border border-border">
+				<CardHeader>
+					<CardTitle className="text-lg font-semibold flex items-center gap-2">
+						<Upload className="size-5" />
+						Export Library
+					</CardTitle>
+					<CardDescription>
+						Download your list as a file. MAL XML can be re-imported into
+						MyAnimeList, AniList, and Kitsu.
+					</CardDescription>
+				</CardHeader>
+				<CardContent className="space-y-4">
+					<div className="space-y-2">
+						<Label>Source</Label>
+						<div className="flex gap-2">
+							<Button
+								type="button"
+								variant={exportSource === "local" ? "default" : "outline"}
+								size="sm"
+								onClick={() => setExportSource("local")}
+							>
+								Local library
+							</Button>
+							<Button
+								type="button"
+								variant={exportSource === "anilist" ? "default" : "outline"}
+								size="sm"
+								onClick={() => setExportSource("anilist")}
+								disabled={!connection?.connected}
+								title={
+									connection?.connected
+										? "Export directly from your connected AniList account"
+										: "Connect an AniList account to enable"
+								}
+							>
+								AniList
+							</Button>
+						</div>
+						{!connection?.connected && (
+							<p className="text-xs text-muted-foreground">
+								Connect AniList above to export straight from your AniList
+								account.
+							</p>
+						)}
+					</div>
+
+					<div className="space-y-2">
+						<Label>Format</Label>
+						<div className="flex flex-wrap gap-2">
+							{EXPORT_FORMATS.map((fmt) => (
+								<Button
+									key={fmt.value}
+									type="button"
+									variant="outline"
+									size="sm"
+									className="gap-2"
+									disabled={exporting !== null}
+									onClick={() => handleExport(fmt.value)}
+								>
+									{exporting === fmt.value ? (
+										<Loader2 className="size-4 animate-spin" />
+									) : (
+										<Download className="size-4" />
+									)}
+									{fmt.label}
+								</Button>
+							))}
+						</div>
+					</div>
+				</CardContent>
+			</Card>
+
+			{/* Card 4: Danger Zone / Clear List */}
 			<Card className="border border-destructive/30 bg-destructive/5">
 				<CardHeader>
 					<CardTitle className="text-lg font-semibold flex items-center gap-2 text-destructive">

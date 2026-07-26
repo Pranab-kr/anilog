@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { AppHeader } from "@/components/app-header";
@@ -19,7 +20,9 @@ export default async function ExplorePage() {
     <div className="min-h-screen bg-background">
       <AppHeader userName={session.user.name} />
       <PageFrame>
-        <ExploreHub />
+        <Suspense>
+          <ExploreHub />
+        </Suspense>
       </PageFrame>
     </div>
   );

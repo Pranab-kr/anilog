@@ -48,3 +48,5 @@ AGENTS.md
 /.agents/
 /example-ui/
 /skills-lock.json
+/.zcode/
+/FIXES-PROGRESS.md

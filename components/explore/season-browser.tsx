@@ -1,15 +1,14 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Snowflake, Flower2, Sun, CloudRain, SlidersHorizontal, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Snowflake, Flower2, Sun, CloudRain } from "lucide-react";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  SortDrawer,
+  SortTriggerButton,
+  type SortOptionItem,
+} from "@/components/explore/sort-drawer";
 import { cn } from "@/lib/utils";
+import { YearStrip } from "@/components/explore/year-strip";
 import { getSeasonalAnime } from "@/actions/explore";
 import type { ExploreMediaItem } from "@/actions/explore";
 import { ExploreMediaGrid } from "./explore-media-grid";
@@ -32,7 +31,7 @@ const SEASON_ICONS: SeasonIcon[] = [
   { icon: <CloudRain className="h-5 w-5" />, label: "Fall", value: "FALL", color: "text-orange-400" },
 ];
 
-const SORT_OPTIONS: { label: string; value: SortOption }[] = [
+export const SEASON_SORT_OPTIONS: SortOptionItem<SortOption>[] = [
   { label: "Popularity", value: "POPULARITY_DESC" },
   { label: "Score", value: "SCORE_DESC" },
   { label: "Start date", value: "START_DATE" },
@@ -102,34 +101,16 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
         <h2 className="text-xl font-bold">
           {selectedSeasonObj.label} {year}
         </h2>
-        <Button
-          variant="outline"
-          size="sm"
+        <SortTriggerButton
           onClick={() => setFilterOpen(true)}
-          className="gap-2"
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-          Filters
-        </Button>
+          label={
+            SEASON_SORT_OPTIONS.find((o) => o.value === sort)?.label ?? "Sort"
+          }
+        />
       </div>
 
       {/* Year strip */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-        {years.map((y) => (
-          <button
-            key={y}
-            onClick={() => setYear(y)}
-            className={cn(
-              "shrink-0 px-3 py-1 text-sm rounded-full border transition-all",
-              y === year
-                ? "bg-primary text-primary-foreground border-primary font-semibold"
-                : "border-border text-muted-foreground hover:border-primary/50",
-            )}
-          >
-            {y}
-          </button>
-        ))}
-      </div>
+      <YearStrip years={years} value={year} onChange={setYear} />
 
       {/* Season icon strip */}
       <div className="flex gap-2">
@@ -160,36 +141,14 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
         onAddToList={setSelectedItem}
       />
 
-      {/* Filter Sheet */}
-      <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
-        <SheetContent side="bottom" className="rounded-t-2xl h-auto max-h-[60vh]">
-          <SheetHeader className="flex flex-row items-center justify-between">
-            <SheetTitle>Sort by</SheetTitle>
-            <button onClick={() => setFilterOpen(false)}>
-              <X className="h-5 w-5 text-muted-foreground" />
-            </button>
-          </SheetHeader>
-          <div className="mt-4 space-y-2">
-            {SORT_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                onClick={() => {
-                  setSort(opt.value);
-                  setFilterOpen(false);
-                }}
-                className={cn(
-                  "w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-all",
-                  sort === opt.value
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-secondary/50 hover:bg-secondary",
-                )}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </SheetContent>
-      </Sheet>
+      {/* Sort drawer */}
+      <SortDrawer
+        open={filterOpen}
+        onOpenChange={setFilterOpen}
+        options={SEASON_SORT_OPTIONS}
+        value={sort}
+        onChange={setSort}
+      />
 
       {/* Quick-add modal */}
       {selectedItem && (

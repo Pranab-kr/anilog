@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Star,
   TrendingUp,
@@ -23,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { ExploreSearch } from "@/components/explore/explore-search";
 import { SeasonBrowser } from "@/components/explore/season-browser";
 import { AiringCalendar } from "@/components/explore/airing-calendar";
-import { ListBrowser } from "@/components/explore/list-browser";
+import { ListBrowser, type ListSort } from "@/components/explore/list-browser";
 import {
   getTopMedia,
   getAiringAnime,
@@ -83,24 +84,24 @@ const NAV_SECTIONS: NavSection[] = [
 
 // Stable function references prevent list browsers from refetching when a
 // server action rerenders the Explore client tree.
-const fetchTopAnime = (page: number, perPage: number) =>
-  getTopMedia("ANIME", "SCORE_DESC", page, perPage);
-const fetchPopularAnime = (page: number, perPage: number) =>
-  getTopMedia("ANIME", "POPULARITY_DESC", page, perPage);
-const fetchUpcomingAnime = (page: number, perPage: number) =>
-  getUpcomingAnime(page, perPage);
-const fetchAiringAnime = (page: number, perPage: number) =>
-  getAiringAnime(page, perPage);
-const fetchTopMovies = (page: number, perPage: number) =>
-  getTopMovies(page, perPage);
-const fetchTopManga = (page: number, perPage: number) =>
-  getTopMedia("MANGA", "SCORE_DESC", page, perPage);
-const fetchPopularManga = (page: number, perPage: number) =>
-  getTopMedia("MANGA", "POPULARITY_DESC", page, perPage);
-const fetchUpcomingManga = (page: number, perPage: number) =>
-  getUpcomingManga(page, perPage);
-const fetchPublishingManga = (page: number, perPage: number) =>
-  getPublishingManga(page, perPage);
+const fetchTopAnime = (page: number, perPage: number, sort?: ListSort) =>
+  getTopMedia("ANIME", sort ?? "SCORE_DESC", page, perPage);
+const fetchPopularAnime = (page: number, perPage: number, sort?: ListSort) =>
+  getTopMedia("ANIME", sort ?? "POPULARITY_DESC", page, perPage);
+const fetchUpcomingAnime = (page: number, perPage: number, sort?: ListSort) =>
+  getUpcomingAnime(page, perPage, sort);
+const fetchAiringAnime = (page: number, perPage: number, sort?: ListSort) =>
+  getAiringAnime(page, perPage, sort);
+const fetchTopMovies = (page: number, perPage: number, sort?: ListSort) =>
+  getTopMovies(page, perPage, sort);
+const fetchTopManga = (page: number, perPage: number, sort?: ListSort) =>
+  getTopMedia("MANGA", sort ?? "SCORE_DESC", page, perPage);
+const fetchPopularManga = (page: number, perPage: number, sort?: ListSort) =>
+  getTopMedia("MANGA", sort ?? "POPULARITY_DESC", page, perPage);
+const fetchUpcomingManga = (page: number, perPage: number, sort?: ListSort) =>
+  getUpcomingManga(page, perPage, sort);
+const fetchPublishingManga = (page: number, perPage: number, sort?: ListSort) =>
+  getPublishingManga(page, perPage, sort);
 
 /* ================================================================
    Main hub
@@ -108,8 +109,13 @@ const fetchPublishingManga = (page: number, perPage: number) =>
 
 export function ExploreHub() {
   const shouldReduceMotion = useReducedMotion();
+  const searchParams = useSearchParams();
+  const requestedSection = searchParams.get("section");
+  const initialSection = NAV_SECTIONS.some((s) => s.id === requestedSection)
+    ? (requestedSection as SectionId)
+    : null;
   // null = mobile hub grid, anything else = content view
-  const [active, setActive] = useState<SectionId | null>(null);
+  const [active, setActive] = useState<SectionId | null>(initialSection);
   // Desktop always defaults to showing search if nothing is active
   const desktopActive: SectionId = active ?? "search";
 
@@ -209,13 +215,13 @@ export function ExploreHub() {
       case "search":
         return <ExploreSearch />;
       case "anime-top100":
-        return <ListBrowser title="Top 100 Anime" fetchFn={fetchTopAnime} />;
+        return <ListBrowser title="Top 100 Anime" fetchFn={fetchTopAnime} defaultSort="SCORE_DESC" />;
       case "anime-popular":
-        return <ListBrowser title="Most Popular Anime" fetchFn={fetchPopularAnime} />;
+        return <ListBrowser title="Most Popular Anime" fetchFn={fetchPopularAnime} defaultSort="POPULARITY_DESC" />;
       case "anime-upcoming":
-        return <ListBrowser title="Upcoming Anime" fetchFn={fetchUpcomingAnime} />;
+        return <ListBrowser title="Upcoming Anime" fetchFn={fetchUpcomingAnime} defaultSort="POPULARITY_DESC" />;
       case "anime-airing":
-        return <ListBrowser title="Currently Airing" fetchFn={fetchAiringAnime} />;
+        return <ListBrowser title="Currently Airing" fetchFn={fetchAiringAnime} defaultSort="POPULARITY_DESC" />;
       case "anime-spring":
         return <SeasonBrowser key="spring" initialSeason="SPRING" />;
       case "anime-summer":
@@ -225,17 +231,17 @@ export function ExploreHub() {
       case "anime-winter":
         return <SeasonBrowser key="winter" initialSeason="WINTER" />;
       case "anime-movies":
-        return <ListBrowser title="Top Movies" fetchFn={fetchTopMovies} />;
+        return <ListBrowser title="Top Movies" fetchFn={fetchTopMovies} defaultSort="POPULARITY_DESC" />;
       case "anime-calendar":
         return <AiringCalendar />;
       case "manga-top100":
-        return <ListBrowser title="Top 100 Manga" mediaType="manga" fetchFn={fetchTopManga} />;
+        return <ListBrowser title="Top 100 Manga" mediaType="manga" fetchFn={fetchTopManga} defaultSort="SCORE_DESC" />;
       case "manga-popular":
-        return <ListBrowser title="Most Popular Manga" mediaType="manga" fetchFn={fetchPopularManga} />;
+        return <ListBrowser title="Most Popular Manga" mediaType="manga" fetchFn={fetchPopularManga} defaultSort="POPULARITY_DESC" />;
       case "manga-upcoming":
-        return <ListBrowser title="Upcoming Manga" mediaType="manga" fetchFn={fetchUpcomingManga} />;
+        return <ListBrowser title="Upcoming Manga" mediaType="manga" fetchFn={fetchUpcomingManga} defaultSort="POPULARITY_DESC" />;
       case "manga-publishing":
-        return <ListBrowser title="Currently Publishing" mediaType="manga" fetchFn={fetchPublishingManga} />;
+        return <ListBrowser title="Currently Publishing" mediaType="manga" fetchFn={fetchPublishingManga} defaultSort="POPULARITY_DESC" />;
       default:
         return null;
     }
