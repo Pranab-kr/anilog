@@ -137,7 +137,7 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 rounded-full bg-black/35 hover:bg-black/55 text-white backdrop-blur-sm sm:size-8"
+                    className="size-7 rounded-full bg-black/45 hover:bg-black/65 text-white sm:size-8"
                     title="Entry actions"
                   >
                     <MoreVertical className="size-4" />

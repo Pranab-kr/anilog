@@ -76,7 +76,10 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
                     ?
                   </div>
                 )}
-                <div className="absolute inset-x-1.5 bottom-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white backdrop-blur-sm">
+                {/* No `backdrop-blur` — always visible, so it would be
+                    re-blurred every scrolled frame for no visual gain over
+                    85% black. See the note in `explore-media-card.tsx`. */}
+                <div className="absolute inset-x-1.5 bottom-1.5 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white">
                   {item.progress} / {item.total ?? "?"}
                 </div>
               </div>
