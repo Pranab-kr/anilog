@@ -54,7 +54,17 @@
   --shadow-minimal: var(--card-shadow);
 }
 
-:root {
+/*
+ * `.light` is an alias for the root palette, not a second copy of it.
+ *
+ * Every other theme is a class block, so a subtree can be painted in that theme
+ * just by carrying its class — which is how the landing page renders live theme
+ * previews. Light had no class to carry (next-themes sets `class="light"` on
+ * <html>, but the values lived only in `:root`), so a preview tile asking for
+ * light silently inherited whichever theme was active.
+ */
+:root,
+.light {
   --card-shadow:
     0px 2px 3px -1px rgba(0, 0, 0, 0.1), 0px 1px 0px rgba(25, 28, 33, 0.02),
     0px 0px 0px 1px rgba(25, 28, 33, 0.08);
@@ -419,4 +429,73 @@
 .app-shell {
   background-color: var(--app-shell);
   position: relative;
+}
+
+/*
+ * Hover is suppressed while the page is scrolling.
+ *
+ * With the cursor resting over a rail, scrolling drags every card underneath it
+ * in turn. Each entry/exit starts that card's hover work — a `box-shadow`
+ * transition (a repaint, not a composite) plus a 500ms `scale-105` on a
+ * full-bleed cover — so a single wheel gesture can leave a dozen cards
+ * animating at once, on the same frames Lenis needs to advance the scroll. The
+ * result is scroll that stutters over cards and is smooth everywhere else.
+ *
+ * `pointer-events: none` for the duration of the scroll stops hover from ever
+ * being entered, which is cheaper than making each hover cheap. Lenis owns the
+ * `lenis-scrolling` class on <html> and clears it when the animation settles,
+ * so the card under the cursor picks its hover back up the moment scrolling
+ * ends. Clicks are unaffected — you cannot click mid-scroll anyway.
+ *
+ * Applied to the children rather than the scroller itself: the rails are also
+ * horizontal scroll containers, and a scroller with `pointer-events: none`
+ * stops receiving wheel events, so a sideways flick during the tail of a
+ * vertical scroll would do nothing. The cards go inert; the container that
+ * needs the wheel does not.
+ */
+html.lenis-scrolling .hover-idle-while-scrolling > * {
+  pointer-events: none;
+}
+
+/*
+ * Landing cover marquee.
+ *
+ * The track renders its tiles twice and slides exactly -50%, so the second
+ * copy lands where the first started and the seam is never visible. Sizing is
+ * intrinsic (`w-max`), which is why the shift is a percentage rather than a
+ * pixel figure — the loop stays seamless at any tile count or breakpoint.
+ *
+ * Only `transform` animates, so the whole thing runs on the compositor and
+ * never triggers layout. Duration is per-row via --marquee-duration: two rows
+ * moving at slightly different speeds read as depth instead of one slab.
+ */
+@keyframes marquee-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  animation: marquee-drift var(--marquee-duration, 60s) linear infinite;
+  will-change: transform;
+}
+
+/* Same loop read right-to-left, so adjacent rows travel opposite ways. */
+.marquee-track-reverse {
+  animation-direction: reverse;
+}
+
+/*
+ * A continuously moving wall of images is precisely the kind of ambient motion
+ * that triggers vestibular symptoms, and it carries no information — the covers
+ * say the same thing standing still. Lenis is disabled under this query too,
+ * so the page becomes fully static.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
 }
