@@ -54,7 +54,17 @@
   --shadow-minimal: var(--card-shadow);
 }
 
-:root {
+/*
+ * `.light` is an alias for the root palette, not a second copy of it.
+ *
+ * Every other theme is a class block, so a subtree can be painted in that theme
+ * just by carrying its class — which is how the landing page renders live theme
+ * previews. Light had no class to carry (next-themes sets `class="light"` on
+ * <html>, but the values lived only in `:root`), so a preview tile asking for
+ * light silently inherited whichever theme was active.
+ */
+:root,
+.light {
   --card-shadow:
     0px 2px 3px -1px rgba(0, 0, 0, 0.1), 0px 1px 0px rgba(25, 28, 33, 0.02),
     0px 0px 0px 1px rgba(25, 28, 33, 0.08);
@@ -419,4 +429,47 @@
 .app-shell {
   background-color: var(--app-shell);
   position: relative;
+}
+
+/*
+ * Landing cover marquee.
+ *
+ * The track renders its tiles twice and slides exactly -50%, so the second
+ * copy lands where the first started and the seam is never visible. Sizing is
+ * intrinsic (`w-max`), which is why the shift is a percentage rather than a
+ * pixel figure — the loop stays seamless at any tile count or breakpoint.
+ *
+ * Only `transform` animates, so the whole thing runs on the compositor and
+ * never triggers layout. Duration is per-row via --marquee-duration: two rows
+ * moving at slightly different speeds read as depth instead of one slab.
+ */
+@keyframes marquee-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  animation: marquee-drift var(--marquee-duration, 60s) linear infinite;
+  will-change: transform;
+}
+
+/* Same loop read right-to-left, so adjacent rows travel opposite ways. */
+.marquee-track-reverse {
+  animation-direction: reverse;
+}
+
+/*
+ * A continuously moving wall of images is precisely the kind of ambient motion
+ * that triggers vestibular symptoms, and it carries no information — the covers
+ * say the same thing standing still. Lenis is disabled under this query too,
+ * so the page becomes fully static.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
 }
