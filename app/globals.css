@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* Required by Lenis — sets html/body height and the scroll-lock behavior it
+   toggles via classes. Without it smooth scrolling silently does nothing. */
+@import "lenis/dist/lenis.css";
 
 @custom-variant dark (&:where(.dark, .dark *, .catppuccin, .catppuccin *, .tokyo-night, .tokyo-night *, .dracula, .dracula *, .nord, .nord *, .kanagawa, .kanagawa *, .rose-pine, .rose-pine *, .everforest, .everforest *, .gruvbox, .gruvbox *));
 
@@ -324,8 +327,12 @@
      * Canvas, not --background: the contained shell paints --app-shell on top,
      * and this is what shows in the gutters beside it (and beyond the last
      * scroll position on overscroll).
+     *
+     * No min-width floor: a 320px minimum plus the pages' horizontal padding
+     * overflowed the viewport by 48px on 320px devices. The responsive
+     * breakpoints already handle narrow screens.
      */
-    @apply min-w-80 bg-app-canvas text-foreground;
+    @apply bg-app-canvas text-foreground;
   }
   ::selection {
     @apply bg-primary text-primary-foreground;

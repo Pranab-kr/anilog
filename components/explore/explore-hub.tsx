@@ -300,7 +300,7 @@ export function ExploreHub() {
               >
                 <button
                   onClick={() => setActive(null)}
-                  className="mb-2 flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  className="-ml-2 mb-2 flex min-h-9 items-center gap-1 px-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:mb-2 sm:min-h-0 sm:px-0"
                 >
                   <ChevronLeft className="size-4" />
                   Back to Explore

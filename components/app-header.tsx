@@ -24,7 +24,7 @@ export function AppHeader({ userName, title }: AppHeaderProps) {
               title="Back to library"
               className={cn(
                 buttonVariants({ variant: "ghost", size: "icon" }),
-                "size-8",
+                "size-9 sm:size-8",
               )}
             >
               <ArrowLeft className="size-4" />
@@ -40,7 +40,12 @@ export function AppHeader({ userName, title }: AppHeaderProps) {
             aria-label="Go to library"
           >
             <BrandMark className="size-7 sm:size-8" />
-            <span className="font-display text-lg font-semibold sm:text-xl">
+            {/*
+              Hidden on the narrowest phones: the wordmark plus seven nav items
+              overflows a 320px viewport. The mark itself still identifies the
+              app and remains the link home.
+            */}
+            <span className="font-display hidden text-lg font-semibold min-[400px]:inline sm:text-xl">
               AniLog
             </span>
           </Link>

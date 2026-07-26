@@ -108,7 +108,10 @@ function EditMediaForm({
 	const repeatLabel = mediaType === "anime" ? "Rewatch count" : "Reread count";
 
 	return (
-		<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[520px]">
+		<DialogContent
+			data-lenis-prevent
+			className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[520px]"
+		>
 			<form onSubmit={handleSubmit}>
 				<DialogHeader className="min-w-0 pr-8">
 					<DialogTitle className="min-w-0 overflow-hidden line-clamp-2 [overflow-wrap:anywhere]">

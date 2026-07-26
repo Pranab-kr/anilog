@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
+import { LenisProvider } from "@/components/lenis-provider";
 import { MotionProvider } from "@/components/motion-provider";
 import { SWRProvider } from "@/components/swr-provider";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -21,6 +22,20 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "AniLog - Track Your Anime Journey",
   description: "A relaxing space to keep track of your favorite anime and manga.",
+};
+
+/**
+ * Without this, mobile browsers assume a ~980px desktop layout and scale the
+ * whole page down — every responsive breakpoint in the app is bypassed and
+ * text renders unreadably small on a phone.
+ *
+ * `maximumScale`/`userScalable` are deliberately left at their defaults so
+ * pinch-zoom keeps working; blocking it is an accessibility failure.
+ */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -52,10 +67,12 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <MotionProvider>
-            <SWRProvider>
-              {children}
-              <Toaster richColors position="bottom-right" />
-            </SWRProvider>
+            <LenisProvider>
+              <SWRProvider>
+                {children}
+                <Toaster richColors position="bottom-right" />
+              </SWRProvider>
+            </LenisProvider>
           </MotionProvider>
         </ThemeProvider>
       </body>

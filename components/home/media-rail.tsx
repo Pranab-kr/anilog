@@ -65,6 +65,9 @@ export function MediaRail({ title, items, seeAllHref }: MediaRailProps) {
 
       <div
         ref={scrollerRef}
+        // Lenis drives vertical scroll globally; without this it swallows the
+        // horizontal wheel/trackpad gestures this rail needs.
+        data-lenis-prevent
         className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0"
       >
         {items.map((item) => (

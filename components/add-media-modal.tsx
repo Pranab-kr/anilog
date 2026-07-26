@@ -388,6 +388,7 @@ function ModalContent({
     return (
       <form
         onSubmit={handleSaveDirect}
+        data-lenis-prevent
         className="flex max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-y-auto"
       >
         <DialogHeader className="min-w-0 border-b px-4 pb-4 pt-5 pr-12 sm:px-5 sm:pr-12">
@@ -615,7 +616,10 @@ function ModalContent({
       </div>
 
       {/* Results */}
-      <div className="min-h-[220px] max-h-[min(400px,55dvh)] overflow-y-auto px-4 pb-5 sm:px-5">
+      <div
+        data-lenis-prevent
+        className="min-h-[220px] max-h-[min(400px,55dvh)] overflow-y-auto px-4 pb-5 sm:px-5"
+      >
         {searching && (
           <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-2">
             <Loader2 className="size-6 animate-spin text-primary" />

@@ -186,7 +186,7 @@ export function ExploreMediaCard({
           type="button"
           aria-label={userStatus ? `Edit ${title}` : `Add ${title} to list`}
           title={userStatus ? "Edit entry" : "Add to list"}
-          className="absolute right-1.5 top-1.5 z-20 flex size-8 items-center justify-center rounded-full bg-black/75 text-white shadow-md backdrop-blur-sm md:hidden"
+          className="absolute right-1.5 top-1.5 z-20 flex size-9 items-center justify-center rounded-full bg-black/75 text-white shadow-md backdrop-blur-sm sm:size-8 md:hidden"
           onClick={(event) => {
             event.stopPropagation();
             onAddToList?.(item);
@@ -204,7 +204,7 @@ export function ExploreMediaCard({
             <button
               aria-label={`Set ${title} to Watching`}
               className={cn(
-                "size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
+                "size-9 sm:size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
                 userStatus === "watching" && "ring-2 ring-blue-400 bg-blue-500/80"
               )}
               disabled={isActionLoading}
@@ -224,7 +224,7 @@ export function ExploreMediaCard({
             <button
               aria-label={`Set ${title} to Completed`}
               className={cn(
-                "size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
+                "size-9 sm:size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
                 userStatus === "completed" && "ring-2 ring-green-400 bg-green-500/80"
               )}
               disabled={isActionLoading}
@@ -244,7 +244,7 @@ export function ExploreMediaCard({
             <button
               aria-label={`Set ${title} to Plan to Watch`}
               className={cn(
-                "size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
+                "size-9 sm:size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200",
                 userStatus === "plan" && "ring-2 ring-yellow-400 bg-yellow-500/80"
               )}
               disabled={isActionLoading}
@@ -263,7 +263,7 @@ export function ExploreMediaCard({
             </span>
             <button
               aria-label={`Edit ${title}`}
-              className="size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200"
+              className="size-9 sm:size-8 rounded-full bg-black/75 text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-110 duration-200"
               disabled={isActionLoading}
               onClick={(e) => {
                 e.stopPropagation();

@@ -162,7 +162,7 @@ export function AiringCalendar() {
                     type="button"
                     aria-label={`Add or edit ${title}`}
                     title="Add or edit list entry"
-                    className="absolute right-1.5 top-1.5 z-10 flex size-8 items-center justify-center rounded-full bg-black/75 text-white shadow-md backdrop-blur-sm md:hidden"
+                    className="absolute right-1.5 top-1.5 z-10 flex size-9 items-center justify-center rounded-full bg-black/75 text-white shadow-md backdrop-blur-sm sm:size-8 md:hidden"
                     onClick={(event) => {
                       event.stopPropagation();
                       setSelectedItem(item);

@@ -36,7 +36,7 @@ export function NotificationBell() {
           title="AniList notifications"
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon" }),
-            "relative size-8 text-muted-foreground hover:text-foreground",
+            "relative size-8 text-muted-foreground hover:text-foreground min-[360px]:size-9 sm:size-8",
           )}
         >
           <Bell className="size-4" />
@@ -62,7 +62,7 @@ export function NotificationBell() {
             No notifications yet
           </p>
         ) : (
-          <ul className="max-h-96 overflow-y-auto py-1">
+          <ul data-lenis-prevent className="max-h-96 overflow-y-auto py-1">
             {notifications.map((item) => (
               <li key={item.id}>
                 <a

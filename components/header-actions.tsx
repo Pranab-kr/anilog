@@ -156,10 +156,13 @@ export function HeaderActions() {
     };
   }, [focusPageSearch, navigateToList, pathname, router]);
 
+  // Seven nav items at the 36px touch size overflow a 320px viewport, so the
+  // bump only applies from 360px up; below that they stay at 32px and the
+  // horizontal padding tightens to fit.
   const navItemClass = (active: boolean) =>
     cn(
       buttonVariants({ variant: "ghost" }),
-      "relative isolate h-8 min-w-8 gap-1.5 overflow-hidden px-2 text-muted-foreground hover:text-foreground",
+      "relative isolate h-8 min-w-8 gap-1.5 overflow-hidden px-1 text-muted-foreground hover:text-foreground min-[360px]:h-9 min-[360px]:min-w-9 min-[360px]:px-2 sm:h-8 sm:min-w-8 sm:px-2",
       active && "text-foreground",
     );
 
@@ -239,7 +242,7 @@ export function HeaderActions() {
                   type="button"
                   className={cn(
                     buttonVariants({ variant: "ghost", size: "icon" }),
-                    "size-8 text-muted-foreground hover:text-foreground",
+                    "size-8 text-muted-foreground hover:text-foreground min-[360px]:size-9 sm:size-8",
                   )}
                   onClick={() => setShortcutsOpen(true)}
                   aria-label="Keyboard shortcuts"
@@ -262,7 +265,7 @@ export function HeaderActions() {
           href="/settings"
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon" }),
-            "size-8 text-muted-foreground hover:text-foreground",
+            "size-8 text-muted-foreground hover:text-foreground min-[360px]:size-9 sm:size-8",
             pathname === "/settings" && "relative isolate overflow-hidden text-foreground",
           )}
           title="Settings"
