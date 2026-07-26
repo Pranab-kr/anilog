@@ -64,20 +64,41 @@ function renderRail(
 }
 
 /**
+ * How many titles the hero cycles through.
+ *
+ * Four, not "all of them": every backdrop is mounted up front so the
+ * cross-fades never wait on a download (see the note in `spotlight.tsx`), and
+ * banners are wide images. Four is enough that the slot feels alive on a repeat
+ * visit without turning the top of the page into a megabyte of artwork.
+ */
+const SPOTLIGHT_COUNT = 4;
+
+/**
  * The page's opening beat.
  *
- * Asks for ten so it can pick the first result that actually has a
- * `bannerImage` — AniList leaves it null often enough that always taking
- * `[0]` would land on the blurred-cover fallback a good share of the time,
- * and the banner is most of what makes the section read as a hero.
+ * Prefers entries that actually have a `bannerImage` — AniList leaves it null
+ * often enough that taking the first four outright would land several on the
+ * blurred-cover fallback, and the banner is most of what makes the section read
+ * as a hero. Falls back to whatever came back if none have one, so a thin
+ * response degrades to the old look rather than to nothing.
+ *
+ * Asks for the same `(ANIME, 1, 20)` page as `TrendingAnimeRail` on purpose:
+ * identical arguments mean an identical cache key, so the two share one
+ * upstream AniList call instead of spending two of a ~30/min budget. Changing
+ * this page size silently un-shares them.
  */
 export async function SpotlightSection() {
-  const result = await getTrendingMedia("ANIME", 1, 10);
-  const items = result.data ?? [];
-  if (items.length === 0) return null;
+  const result = await getTrendingMedia("ANIME", 1, 20);
+  const all = result.data ?? [];
+  if (all.length === 0) return null;
 
-  const featured = items.find((item) => item.bannerImage) ?? items[0];
-  return <Spotlight item={featured} />;
+  const withBanner = all.filter((item) => item.bannerImage);
+  const picks = (withBanner.length > 0 ? withBanner : all).slice(
+    0,
+    SPOTLIGHT_COUNT,
+  );
+
+  return <Spotlight items={picks} />;
 }
 
 export async function AiringSoonRail() {

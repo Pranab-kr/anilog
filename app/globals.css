@@ -853,6 +853,47 @@ html.lenis-scrolling .hover-idle-while-scrolling > * {
 }
 
 /*
+ * Home spotlight auto-advance.
+ *
+ * This animation *is* the carousel's clock. The filling bar under the active
+ * indicator and the moment the hero advances are the same CSS animation — the
+ * component listens for its `animationend` rather than running a `setTimeout`
+ * alongside it. One clock means the two can't drift, and `animation-play-state`
+ * pauses the countdown and the bar together with nothing to keep in sync.
+ *
+ * It also gives reduced-motion the right behaviour for free: no animation, no
+ * `animationend`, so the hero simply never advances on its own and the pips
+ * become manual controls.
+ */
+@keyframes spotlight-advance {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.spotlight-tick {
+  transform-origin: left;
+  animation: spotlight-advance var(--spotlight-interval, 7s) linear forwards;
+}
+
+/* Set while the pointer is over the hero, or a dialog opened from it is up. */
+.spotlight-tick[data-paused="true"] {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-tick {
+    animation: none;
+    /* Held full rather than empty: with nothing counting down, a filled bar
+       reads as "this is the one you're on" instead of "this is about to go". */
+    transform: scaleX(1);
+  }
+}
+
+/*
  * Landing cover marquee.
  *
  * The track renders its tiles twice and slides exactly -50%, so the second
