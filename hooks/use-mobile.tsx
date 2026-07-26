@@ -4,7 +4,15 @@ import * as React from "react"
 
 const MOBILE_BREAKPOINT = 768
 
-export function useIsMobile() {
+/**
+ * Tri-state breakpoint: `undefined` until the first client effect runs.
+ *
+ * Callers that only style with it can collapse the undefined to false, but
+ * anything that *acts* on the answer (firing a fetch, mounting an observer)
+ * must wait for a real value — treating the pre-hydration frame as "desktop"
+ * is how a mobile visitor ends up triggering one desktop-only load.
+ */
+export function useMobileBreakpoint(): boolean | undefined {
   const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined)
 
   React.useEffect(() => {
@@ -17,5 +25,9 @@ export function useIsMobile() {
     return () => mql.removeEventListener("change", onChange)
   }, [])
 
-  return !!isMobile
+  return isMobile
+}
+
+export function useIsMobile() {
+  return !!useMobileBreakpoint()
 }

@@ -93,7 +93,9 @@ export function ListBrowser({
         isLoading={isLoading}
         error={error}
         hasNextPage={hasNextPage}
+        page={page}
         onLoadMore={() => fetchData(page + 1, true)}
+        onGoToPage={(p) => fetchData(p, false)}
         onAddToList={setSelectedItem}
       />
 

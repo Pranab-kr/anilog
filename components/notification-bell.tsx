@@ -36,7 +36,7 @@ export function NotificationBell() {
           title="AniList notifications"
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon" }),
-            "relative size-8 text-muted-foreground hover:text-foreground min-[360px]:size-9 sm:size-8",
+            "relative size-9 text-muted-foreground hover:text-foreground sm:size-8",
           )}
         >
           <Bell className="size-4" />

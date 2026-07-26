@@ -65,9 +65,19 @@ export function MediaRail({ title, items, seeAllHref }: MediaRailProps) {
 
       <div
         ref={scrollerRef}
-        // Lenis drives vertical scroll globally; without this it swallows the
-        // horizontal wheel/trackpad gestures this rail needs.
-        data-lenis-prevent
+        /*
+         * Lenis drives vertical scroll globally and would otherwise swallow the
+         * horizontal wheel/trackpad gestures this rail needs.
+         *
+         * `-horizontal`, not the blanket `data-lenis-prevent`: the blanket
+         * attribute makes Lenis bail on *every* gesture over the element, so a
+         * vertical wheel with the pointer resting on a card scrolled nothing at
+         * all and the page appeared frozen until you moved off the rail. Lenis
+         * classifies each event by its dominant axis, so the `-horizontal`
+         * variant hands horizontal gestures to the native scroller and lets
+         * vertical ones through to the page.
+         */
+        data-lenis-prevent-horizontal
         className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0"
       >
         {items.map((item) => (

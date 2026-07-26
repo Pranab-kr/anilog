@@ -1,3 +1,4 @@
+import { MobileNav } from "@/components/mobile-nav";
 import { cn } from "@/lib/utils";
 
 /**
@@ -26,12 +27,15 @@ export function AppShell({
     <div className="app-shell-canvas min-h-screen">
       <div
         className={cn(
-          "app-shell mx-auto min-h-screen w-full max-w-[80rem]",
+          // The bottom padding clears the fixed `MobileNav` bar so the last row
+          // of content is reachable rather than sitting under it.
+          "app-shell mx-auto min-h-screen w-full max-w-[80rem] pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-0",
           className,
         )}
       >
         {children}
       </div>
+      <MobileNav />
     </div>
   );
 }

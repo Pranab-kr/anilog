@@ -250,6 +250,19 @@ export function ExploreHub() {
   const animeSections = NAV_SECTIONS.filter((s) => s.group === "anime");
   const mangaSections = NAV_SECTIONS.filter((s) => s.group === "manga");
 
+  /*
+   * One content tree, not one per breakpoint.
+   *
+   * The mobile and desktop branches used to each render their own
+   * `renderContent(...)`, and CSS-hiding one does not stop React from mounting
+   * it — so every section ran its effects and fetched its page twice on every
+   * visit, doubling AniList traffic and the work the client does. Which section
+   * to show still differs by breakpoint (mobile has a null "hub grid" state
+   * that desktop doesn't), so that choice stays in CSS; only the mount is
+   * shared.
+   */
+  const contentSection = active ?? desktopActive;
+
   return (
     <div className="flex gap-6">
       {/* ── Desktop sidebar ── */}
@@ -277,51 +290,39 @@ export function ExploreHub() {
 
       {/* ── Main area ── */}
       <main className="flex-1 min-w-0">
+        {/* Mobile-only hub grid, shown when no section is chosen. */}
+        {active === null && (
+          <div className="lg:hidden">
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+            >
+              {renderMobileGrid()}
+            </motion.div>
+          </div>
+        )}
 
-        {/* Mobile: null → show hub grid; non-null → show section with back button */}
-        <div className="lg:hidden">
-          <AnimatePresence initial={false} mode="wait">
-            {active === null ? (
-              <motion.div
-                key="explore-hub"
-                initial={shouldReduceMotion ? false : { opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={shouldReduceMotion ? undefined : { opacity: 0, x: -8 }}
-              >
-                {renderMobileGrid()}
-              </motion.div>
-            ) : (
-              <motion.div
-                key={active}
-                initial={shouldReduceMotion ? false : { opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={shouldReduceMotion ? undefined : { opacity: 0, x: 6 }}
-                className="space-y-4"
-              >
-                <button
-                  onClick={() => setActive(null)}
-                  className="-ml-2 mb-2 flex min-h-9 items-center gap-1 px-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:mb-2 sm:min-h-0 sm:px-0"
-                >
-                  <ChevronLeft className="size-4" />
-                  Back to Explore
-                </button>
-                {renderContent(active)}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {/* Desktop: sidebar handles nav, render content for active section */}
-        <div className="hidden lg:block">
+        {/* Content — hidden on mobile while the hub grid is showing. */}
+        <div className={cn(active === null && "hidden lg:block")}>
           <AnimatePresence initial={false} mode="wait">
             <motion.div
-              key={desktopActive}
+              key={contentSection}
               initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
               transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
+              className="space-y-4"
             >
-              {renderContent(desktopActive)}
+              {active !== null && (
+                <button
+                  onClick={() => setActive(null)}
+                  className="-ml-2 mb-2 flex min-h-9 items-center gap-1 px-2 text-sm text-muted-foreground transition-colors hover:text-foreground lg:hidden"
+                >
+                  <ChevronLeft className="size-4" />
+                  Back to Explore
+                </button>
+              )}
+              {renderContent(contentSection)}
             </motion.div>
           </AnimatePresence>
         </div>

@@ -7,14 +7,35 @@ import { anilistFetch } from "@/lib/anilist/client";
 
    AniList allows ~90 req/min (currently degraded to ~30), and these are
    public reads shared by every user, so caching them at the data layer cuts
-   both latency and rate-limit pressure. Search is deliberately uncached —
-   the key space is unbounded.
+   both latency and rate-limit pressure.
    ================================================================ */
 
 /** Charts, seasonal lists, trending — reorder slowly. */
 const CATALOG_TTL = 60 * 60;
 /** Airing times — should stay fresh enough for a countdown. */
 const SCHEDULE_TTL = 15 * 60;
+/**
+ * Search. Short, because a title's metadata can change and results should feel
+ * live — but non-zero, because search is the single hottest uncached path and
+ * AniList's limit is ~30 req/min shared by every user. Popular terms and the
+ * repeated requests a debounced input still emits collapse onto one upstream
+ * call within the window.
+ */
+const SEARCH_TTL = 5 * 60;
+
+/**
+ * Snap a unix timestamp down to a fixed grid.
+ *
+ * Time-windowed queries take `now` as a GraphQL variable, and the variables are
+ * part of the cache key — so a raw `Date.now()` produces a brand-new key on
+ * every single request. That is a 0% hit rate *and* a slow leak of one dead key
+ * per request until it expires. Bucketing makes the key stable for the length
+ * of the bucket, which is what makes the TTL mean anything at all.
+ */
+function bucketedNow(bucketSeconds: number): number {
+  const now = Math.floor(Date.now() / 1000);
+  return Math.floor(now / bucketSeconds) * bucketSeconds;
+}
 
 /* ================================================================
    TYPES
@@ -334,7 +355,9 @@ export async function getAiringSoon(
   perPage = 20,
 ): Promise<{ success: boolean; data?: ExploreMediaItem[]; error?: string }> {
   try {
-    const now = Math.floor(Date.now() / 1000);
+    // Bucketed to the TTL so the window boundaries — and therefore the cache
+    // key — hold still for the life of the entry.
+    const now = bucketedNow(SCHEDULE_TTL);
     const data = await anilistFetch<{
       Page: { airingSchedules: Array<{ media: ExploreMediaItem | null }> };
     }>(
@@ -446,6 +469,8 @@ export async function exploreSearch(
           }
         }`,
         { search: trimmed, type, page, perPage },
+        undefined,
+        { revalidate: SEARCH_TTL },
       );
     } else {
       // untyped search — omit type argument entirely so AniList returns both
@@ -459,6 +484,8 @@ export async function exploreSearch(
           }
         }`,
         { search: trimmed, page, perPage },
+        undefined,
+        { revalidate: SEARCH_TTL },
       );
     }
 

@@ -47,7 +47,9 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
 
       <div
         ref={scrollerRef}
-        data-lenis-prevent
+        // Horizontal-only, so a vertical wheel over a card still scrolls the
+        // page — see the note in `media-rail.tsx`.
+        data-lenis-prevent-horizontal
         className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0"
       >
         {items.map((item) => {

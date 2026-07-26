@@ -34,7 +34,7 @@ export function ThemeSelector() {
       <Button
         variant="ghost"
         size="icon"
-        className="size-8 cursor-pointer text-muted-foreground hover:text-foreground"
+        className="size-9 cursor-pointer text-muted-foreground hover:text-foreground sm:size-8"
         onClick={() => setOpen(true)}
         title="Change Theme"
       >

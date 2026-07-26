@@ -19,44 +19,63 @@ export function ExploreSearch() {
   const [results, setResults] = useState<ExploreMediaItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasNextPage, setHasNextPage] = useState(false);
   const [selectedItem, setSelectedItem] = useState<ExploreMediaItem | null>(null);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /*
+   * Guards against a slow early request overwriting a newer one's results.
+   * Typing "one" fires a request for "on" then "one"; if the first resolves
+   * last the grid ends up showing results for a query the user has already
+   * moved past.
+   */
+  const requestIdRef = useRef(0);
 
-  const runSearch = useCallback(async (term: string, f: MediaFilter) => {
-    if (term.trim().length < 2) {
-      setResults([]);
+  const runSearch = useCallback(
+    async (term: string, f: MediaFilter, newPage: number, append = false) => {
+      if (term.trim().length < 2) {
+        setResults([]);
+        setError(null);
+        setHasNextPage(false);
+        setPage(1);
+        return;
+      }
+      const requestId = ++requestIdRef.current;
+      setIsLoading(true);
       setError(null);
-      return;
-    }
-    setIsLoading(true);
-    setError(null);
-    const res = await exploreSearch(
-      term,
-      f === "ALL" ? undefined : f,
-      1,
-      20,
-    );
-    setIsLoading(false);
-    if (res.success && res.data) {
-      setResults(res.data);
-    } else {
-      setError(res.error ?? "Search failed");
-      setResults([]);
-    }
-  }, []);
+      const res = await exploreSearch(
+        term,
+        f === "ALL" ? undefined : f,
+        newPage,
+        20,
+      );
+      if (requestId !== requestIdRef.current) return;
+      setIsLoading(false);
+      if (res.success && res.data) {
+        setResults((prev) => (append ? [...prev, ...res.data!] : res.data!));
+        setHasNextPage(res.hasNextPage ?? false);
+        setPage(newPage);
+      } else {
+        setError(res.error ?? "Search failed");
+        setResults([]);
+        setHasNextPage(false);
+      }
+    },
+    [],
+  );
 
   const handleChange = (value: string) => {
     setQuery(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => runSearch(value, filter), 400);
+    debounceRef.current = setTimeout(() => runSearch(value, filter, 1), 400);
   };
 
   const handleFilter = (f: MediaFilter) => {
     setFilter(f);
     if (query.trim().length >= 2) {
       if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => runSearch(query, f), 100);
+      debounceRef.current = setTimeout(() => runSearch(query, f, 1), 100);
     }
   };
 
@@ -64,6 +83,11 @@ export function ExploreSearch() {
     setQuery("");
     setResults([]);
     setError(null);
+    setHasNextPage(false);
+    setPage(1);
+    // Invalidate any request still in flight, or its results land in the
+    // grid moments after the user cleared the box.
+    requestIdRef.current++;
   };
 
   const isEmpty = !isLoading && query.trim().length >= 2 && results.length === 0 && !error;
@@ -129,7 +153,7 @@ export function ExploreSearch() {
       </div>
 
       {/* Results */}
-      {isLoading && (
+      {isLoading && results.length === 0 && (
         <div className="flex items-center justify-center h-32">
           <Loader2 className="h-7 w-7 animate-spin text-primary" />
         </div>
@@ -153,9 +177,14 @@ export function ExploreSearch() {
         </div>
       )}
 
-      {!isLoading && results.length > 0 && (
+      {results.length > 0 && (
         <ExploreMediaGrid
           items={results}
+          isLoading={isLoading}
+          hasNextPage={hasNextPage}
+          page={page}
+          onLoadMore={() => runSearch(query, filter, page + 1, true)}
+          onGoToPage={(p) => runSearch(query, filter, p, false)}
           onAddToList={setSelectedItem}
         />
       )}

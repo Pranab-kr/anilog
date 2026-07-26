@@ -29,7 +29,7 @@ export function AppHeader({ userName, title }: AppHeaderProps) {
             >
               <ArrowLeft className="size-4" />
             </Link>
-            <h1 className="font-display hidden truncate text-base font-semibold sm:block">
+            <h1 className="font-display truncate text-base font-semibold">
               {title}
             </h1>
           </div>
@@ -40,12 +40,7 @@ export function AppHeader({ userName, title }: AppHeaderProps) {
             aria-label="Go to library"
           >
             <BrandMark className="size-7 sm:size-8" />
-            {/*
-              Hidden on the narrowest phones: the wordmark plus seven nav items
-              overflows a 320px viewport. The mark itself still identifies the
-              app and remains the link home.
-            */}
-            <span className="font-display hidden text-lg font-semibold min-[400px]:inline sm:text-xl">
+            <span className="font-display text-lg font-semibold sm:text-xl">
               AniLog
             </span>
           </Link>

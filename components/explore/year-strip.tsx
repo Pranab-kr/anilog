@@ -39,6 +39,16 @@ export function YearStrip({ years, value, onChange }: YearStripProps) {
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     const el = scrollerRef.current;
     if (!el || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+
+    // Only claim the gesture while the strip can still move that way. At either
+    // end, fall through so the wheel scrolls the page instead of the strip
+    // silently eating it and leaving the pointer parked on a dead zone.
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const atEnd =
+      event.deltaY > 0 ? el.scrollLeft >= maxScroll - 1 : el.scrollLeft <= 0;
+    if (atEnd) return;
+
+    event.preventDefault();
     el.scrollLeft += event.deltaY;
   };
 
