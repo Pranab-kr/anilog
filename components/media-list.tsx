@@ -4,13 +4,13 @@ import {
 	ArrowUpDown,
 	Check,
 	Library,
-	Loader2,
 	Search,
 	SearchX,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { MediaSort, MediaStatus } from "@/actions/media";
 import { MediaCard } from "@/components/media-card";
+import { MediaCardGridSkeleton } from "@/components/skeletons";
 import { SyncButton } from "@/components/sync-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -267,9 +267,12 @@ export function MediaList() {
 				<motion.div
 					initial={shouldReduceMotion ? false : { opacity: 0 }}
 					animate={{ opacity: 1 }}
-					className="flex justify-center p-12"
 				>
-					<Loader2 className="animate-spin size-8" />
+					{/* Column ramp must match the real grid below, or the swap jumps. */}
+					<MediaCardGridSkeleton
+						count={12}
+						className="grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
+					/>
 				</motion.div>
 			) : (
 				<>

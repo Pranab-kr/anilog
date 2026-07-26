@@ -1,36 +1,33 @@
+import { MediaCardGridSkeleton } from "@/components/skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
+
+/** Explore route shell — sidebar rail + media grid, matching the real page's shapes. */
 export default function ExploreLoading() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header skeleton */}
-      <div className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur-md h-14" />
+      <div className="sticky top-0 z-50 h-14 w-full border-b bg-background/80 backdrop-blur-md" />
 
       <div className="container mx-auto px-3 py-6 pb-10 sm:px-4 sm:py-8">
         <div className="flex gap-6">
           {/* Sidebar skeleton (desktop) */}
-          <div className="hidden lg:flex flex-col w-52 shrink-0 gap-2">
+          <div className="hidden w-52 shrink-0 flex-col gap-2 lg:flex">
             {Array.from({ length: 16 }).map((_, i) => (
-              <div
+              <Skeleton
                 key={i}
-                className="h-9 rounded-xl bg-muted/50 animate-pulse"
+                className="h-9 rounded-xl"
+                // Fades down the rail so it reads as depth rather than a wall.
                 style={{ opacity: 1 - i * 0.04 }}
               />
             ))}
           </div>
 
-          {/* Content skeleton */}
-          <div className="flex-1 min-w-0">
-            {/* Grid skeleton */}
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
-              {Array.from({ length: 21 }).map((_, i) => (
-                <div key={i} className="rounded-lg overflow-hidden bg-muted/50 animate-pulse">
-                  <div className="aspect-[2/3] w-full bg-muted" />
-                  <div className="p-2 space-y-1">
-                    <div className="h-2.5 bg-muted rounded w-full" />
-                    <div className="h-2.5 bg-muted rounded w-3/4" />
-                  </div>
-                </div>
-              ))}
-            </div>
+          {/* Content skeleton — same component and column ramp as the live grid. */}
+          <div className="min-w-0 flex-1">
+            <MediaCardGridSkeleton
+              count={21}
+              className="grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7"
+            />
           </div>
         </div>
       </div>

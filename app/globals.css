@@ -46,9 +46,13 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
+  --shadow-minimal: var(--card-shadow);
 }
 
 :root {
+  --card-shadow:
+    0px 2px 3px -1px rgba(0, 0, 0, 0.1), 0px 1px 0px rgba(25, 28, 33, 0.02),
+    0px 0px 0px 1px rgba(25, 28, 33, 0.08);
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
@@ -286,6 +290,21 @@
   --ring: #fabd2f;
 }
 
+/* Dark surfaces need a light hairline; the light-theme ring disappears on them. */
+.dark,
+.catppuccin,
+.tokyo-night,
+.dracula,
+.nord,
+.kanagawa,
+.rose-pine,
+.everforest,
+.gruvbox {
+  --card-shadow:
+    0px 2px 6px -1px rgba(0, 0, 0, 0.5), 0px 1px 0px rgba(0, 0, 0, 0.2),
+    0px 0px 0px 1px rgba(255, 255, 255, 0.08);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -306,4 +325,55 @@
 .no-scrollbar {
   -ms-overflow-style: none;  /* IE and Edge */
   scrollbar-width: none;  /* Firefox */
+}
+
+/*
+ * Skeleton shimmer.
+ *
+ * Replaces `animate-pulse` on skeletons: pulsing the whole element's opacity
+ * reads as a blink, because every skeleton on the page dims and brightens in
+ * unison. A gradient sweeping left-to-right keeps the placeholder at constant
+ * opacity and gives the loading state a direction instead.
+ *
+ * The sweep lives on a ::after overlay so the base `bg-muted` stays put, and
+ * `background-position` is the only animated property (compositor-friendly —
+ * no layout or paint per frame).
+ */
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklab, var(--color-foreground) 7%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+/*
+ * Users who ask for reduced motion get a static placeholder. The skeleton still
+ * conveys "content is loading" through its shape, so removing the sweep costs
+ * nothing — unlike the pulse, which was the only loading signal it had.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer::after {
+    animation: none;
+  }
 }

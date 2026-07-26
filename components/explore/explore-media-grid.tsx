@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Loader2, AlertCircle } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ExploreMediaCard } from "./explore-media-card";
+import { MediaCardGridSkeleton } from "@/components/skeletons";
 import type { ExploreMediaItem } from "@/actions/explore";
 
 interface ExploreMediaGridProps {
@@ -47,9 +48,10 @@ export function ExploreMediaGrid({
 
   if (isLoading && items.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <MediaCardGridSkeleton
+        count={14}
+        className="grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7"
+      />
     );
   }
 
