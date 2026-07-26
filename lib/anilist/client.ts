@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheGet, cacheSet, hashKey, isCacheEnabled } from "@/lib/cache";
 import type {
   AniListCollection,
   AniListListEntry,
@@ -39,11 +40,21 @@ interface GraphQLResponse<T> {
   errors?: Array<{ message: string; status?: number }>;
 }
 
+export interface AniListFetchOptions {
+  /**
+   * Seconds to cache this response, at both the Redis and Next.js data-cache
+   * layers. Only safe for public, non-user-specific reads — omit for anything
+   * sent with an access token.
+   */
+  revalidate?: number;
+}
+
 /** Low-level GraphQL request with retry/backoff on rate limiting. */
 export async function anilistFetch<T>(
   query: string,
   variables: Record<string, unknown> = {},
   accessToken?: string,
+  options: AniListFetchOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -51,6 +62,46 @@ export async function anilistFetch<T>(
   };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
+  // Never cache authenticated responses — they are per-user.
+  const cacheable = options.revalidate !== undefined && !accessToken;
+
+  const cacheOption = cacheable
+    ? { next: { revalidate: options.revalidate } }
+    : { cache: "no-store" as const };
+
+  // Redis tier — same eligibility rule as the Next.js data cache above, so
+  // authenticated reads, mutations, and search (no `revalidate`) all bypass it.
+  // Unlike Next's cache this is shared across instances and survives redeploys,
+  // so it's checked first and Next's cache becomes the fallback.
+  const cacheKey =
+    cacheable && isCacheEnabled
+      ? `anilist:q${hashKey(query + JSON.stringify(variables))}`
+      : null;
+
+  if (cacheKey) {
+    const hit = await cacheGet<T>(cacheKey);
+    if (hit !== null) return hit;
+  }
+
+  const data = await anilistFetchUncached<T>(query, variables, headers, cacheOption);
+
+  if (cacheKey && options.revalidate !== undefined) {
+    // Awaited, not fire-and-forget: on serverless the instance can be frozen
+    // the moment the response is returned, which would drop a dangling write.
+    // cacheSet swallows its own errors, so this can't fail the request.
+    await cacheSet(cacheKey, data, options.revalidate);
+  }
+
+  return data;
+}
+
+/** The network path: retry/backoff around the actual AniList request. */
+async function anilistFetchUncached<T>(
+  query: string,
+  variables: Record<string, unknown>,
+  headers: Record<string, string>,
+  cacheOption: { next: { revalidate?: number } } | { cache: "no-store" },
+): Promise<T> {
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
@@ -59,6 +110,7 @@ export async function anilistFetch<T>(
         method: "POST",
         headers,
         body: JSON.stringify({ query, variables }),
+        ...cacheOption,
       });
 
       // Rate limited — wait and retry.
