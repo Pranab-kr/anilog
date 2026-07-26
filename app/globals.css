@@ -56,14 +56,13 @@
     0px 2px 3px -1px rgba(0, 0, 0, 0.1), 0px 1px 0px rgba(25, 28, 33, 0.02),
     0px 0px 0px 1px rgba(25, 28, 33, 0.08);
   /*
-   * App-shell surface. Deliberately NOT --card: in light mode --card and
-   * --background are both pure white, so a shell painted with --card would be
-   * invisible. The shell needs to read as a raised sheet against the page, so
-   * light mode inverts the usual relationship — a tinted page behind a white
-   * sheet — while the dark themes below keep sheet-lighter-than-page.
+   * App-shell surfaces. Both resolve to --background so the centered sheet is
+   * the same tone as the page behind it — the container is a width constraint,
+   * not a visible surface. Declared once here and inherited by every theme
+   * (each theme redefines --background, and these follow it).
    */
-  --app-shell: oklch(1 0 0);
-  --app-canvas: oklch(0.968 0.002 285.8);
+  --app-shell: var(--background);
+  --app-canvas: var(--background);
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
@@ -99,8 +98,6 @@
 }
 
 .dark {
-  --app-shell: oklch(0.175 0.005 285.8);
-  --app-canvas: oklch(0.115 0.005 285.8);
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.21 0.006 285.885);
@@ -136,8 +133,6 @@
 
 /* ─── Custom Dark Themes ─── */
 .catppuccin {
-  --app-shell: #1c1c2b;
-  --app-canvas: #101019;
   --background: #151522;
   --foreground: #cdd6f4;
   --card: #1c1c2b;
@@ -159,8 +154,6 @@
 }
 
 .tokyo-night {
-  --app-shell: #1c1e30;
-  --app-canvas: #111220;
   --background: #161826;
   --foreground: #c0caf5;
   --card: #1c1e30;
@@ -182,8 +175,6 @@
 }
 
 .dracula {
-  --app-shell: #282b3c;
-  --app-canvas: #1a1c26;
   --background: #222430;
   --foreground: #f8f8f2;
   --card: #282b3c;
@@ -205,8 +196,6 @@
 }
 
 .nord {
-  --app-shell: #2c3242;
-  --app-canvas: #1c202b;
   --background: #242936;
   --foreground: #eceff4;
   --card: #2c3242;
@@ -228,8 +217,6 @@
 }
 
 .kanagawa {
-  --app-shell: #20202d;
-  --app-canvas: #14141c;
   --background: #1a1a24;
   --foreground: #dcd7ba;
   --card: #20202d;
@@ -251,8 +238,6 @@
 }
 
 .rose-pine {
-  --app-shell: #1d1b30;
-  --app-canvas: #12111f;
   --background: #171526;
   --foreground: #e0def4;
   --card: #1d1b30;
@@ -274,8 +259,6 @@
 }
 
 .everforest {
-  --app-shell: #2b3337;
-  --app-canvas: #1a1f21;
   --background: #242a2d;
   --foreground: #d3c6aa;
   --card: #2b3337;
@@ -297,8 +280,6 @@
 }
 
 .gruvbox {
-  --app-shell: #2b2e2f;
-  --app-canvas: #1a1c1d;
   --background: #242728;
   --foreground: #ebdbb2;
   --card: #2b2e2f;
