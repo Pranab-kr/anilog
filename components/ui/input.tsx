@@ -1,54 +1,37 @@
-"use client";
 import * as React from "react";
+
 import { cn } from "@/lib/utils";
-import { useMotionTemplate, useMotionValue, motion } from "motion/react";
 
-export type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
-
-const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, ...props }, ref) => {
-    const radius = 100;
-    const [visible, setVisible] = React.useState(false);
-
-    const mouseX = useMotionValue(0);
-    const mouseY = useMotionValue(0);
-
-    function handleMouseMove(event: React.MouseEvent<HTMLDivElement>) {
-      const { currentTarget, clientX, clientY } = event;
-      const { left, top } = currentTarget.getBoundingClientRect();
-
-      mouseX.set(clientX - left);
-      mouseY.set(clientY - top);
-    }
-    return (
-      <motion.div
-        style={{
-          background: useMotionTemplate`
-        radial-gradient(
-          ${visible ? radius + "px" : "0px"} circle at ${mouseX}px ${mouseY}px,
-          #3b82f6,
-          transparent 80%
-        )
-      `,
-        }}
-        onMouseMove={handleMouseMove}
-        onMouseEnter={() => setVisible(true)}
-        onMouseLeave={() => setVisible(false)}
-        className="group/input rounded-lg p-[2px] transition duration-300"
-      >
-        <input
-          type={type}
-          className={cn(
-            `shadow-input dark:placeholder-text-neutral-600 flex h-10 w-full rounded-md border-none bg-gray-50 px-3 py-2 text-sm text-black transition duration-400 group-hover/input:shadow-none file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-neutral-400 focus-visible:ring-[2px] focus-visible:ring-neutral-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-800 dark:text-white dark:shadow-[0px_0px_1px_1px_#404040] dark:focus-visible:ring-neutral-600`,
-            className,
-          )}
-          ref={ref}
-          {...props}
-        />
-      </motion.div>
-    );
-  },
-);
-Input.displayName = "Input";
+/**
+ * Text input.
+ *
+ * This was previously a demo component that wrapped the field in a `motion.div`
+ * and painted a hardcoded `#3b82f6` radial gradient that tracked the cursor. Two
+ * problems with that: the blue was fixed, so it clashed with all ten themes
+ * (none of which are blue-primary except by coincidence), and the wrapper broke
+ * every consumer that styles `Input` as a bare field — `InputGroupInput` passes
+ * `border-0 bg-transparent ring-0` to flatten the input into a group, which the
+ * wrapper div ignored, so the command palette and combobox drew a glowing pill
+ * inside their own borders.
+ *
+ * Now a plain input carrying the same tokens as `Textarea`, so the two agree in
+ * every theme and the only state change is a border/ring on focus.
+ */
+function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+  return (
+    <input
+      type={type}
+      data-slot="input"
+      className={cn(
+        "border-input bg-input/20 dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 flex h-10 w-full min-w-0 rounded-md border px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-[2px] aria-invalid:ring-[2px] md:text-xs/relaxed",
+        "placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground",
+        "file:text-foreground file:inline-flex file:border-0 file:bg-transparent file:text-sm file:font-medium",
+        "disabled:cursor-not-allowed disabled:opacity-50",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
 export { Input };

@@ -13,7 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-const DARK_THEMES = [
+const THEMES = [
+  { id: "light", name: "light" },
   { id: "dark", name: "default dark" },
   { id: "catppuccin", name: "catppuccin" },
   { id: "tokyo-night", name: "tokyo night" },
@@ -55,7 +56,7 @@ export function ThemeSelector() {
 
           {/* Theme list rendered directly in the Dialog content to avoid double backgrounds */}
           <div className="space-y-1.5 pt-3">
-            {DARK_THEMES.map((t) => (
+            {THEMES.map((t) => (
               <button
                 key={t.id}
                 type="button"

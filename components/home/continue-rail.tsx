@@ -50,7 +50,10 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
         // Horizontal-only, so a vertical wheel over a card still scrolls the
         // page — see the note in `media-rail.tsx`.
         data-lenis-prevent-horizontal
-        className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0"
+        // `hover-idle-while-scrolling`: card hover is inert while Lenis is
+        // animating, so scrolling with the cursor over the rail doesn't kick off
+        // a dozen shadow/scale transitions at once. See globals.css.
+        className="no-scrollbar hover-idle-while-scrolling -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0"
       >
         {items.map((item) => {
           const pct = item.total
@@ -79,7 +82,10 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
                 {/* No `backdrop-blur` — always visible, so it would be
                     re-blurred every scrolled frame for no visual gain over
                     85% black. See the note in `explore-media-card.tsx`. */}
-                <div className="absolute inset-x-1.5 bottom-1.5 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white">
+                {/* `left-1.5` only — `inset-x-1.5` pinned both edges, so the
+                    pill stretched the full card width and read as a bar rather
+                    than a count. */}
+                <div className="absolute bottom-1.5 left-1.5 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white">
                   {item.progress} / {item.total ?? "?"}
                 </div>
               </div>

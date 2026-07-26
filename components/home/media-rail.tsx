@@ -78,7 +78,14 @@ export function MediaRail({ title, items, seeAllHref }: MediaRailProps) {
          * vertical ones through to the page.
          */
         data-lenis-prevent-horizontal
-        className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0"
+        /*
+         * `hover-idle-while-scrolling` is the other half of that story. Letting
+         * the vertical gesture through means the cards now slide past a resting
+         * cursor, and each one entering hover starts a shadow repaint plus a
+         * 500ms cover scale. Hover goes inert for the length of the scroll so
+         * those never queue up against Lenis's frames. See globals.css.
+         */
+        className="no-scrollbar hover-idle-while-scrolling -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0"
       >
         {items.map((item) => (
           <ExploreMediaCard
