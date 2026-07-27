@@ -63,15 +63,8 @@ function renderRail(
   );
 }
 
-/**
- * How many titles the hero cycles through.
- *
- * Four, not "all of them": every backdrop is mounted up front so the
- * cross-fades never wait on a download (see the note in `spotlight.tsx`), and
- * banners are wide images. Four is enough that the slot feels alive on a repeat
- * visit without turning the top of the page into a megabyte of artwork.
- */
-const SPOTLIGHT_COUNT = 4;
+/** How many trending titles the hero cycles through. */
+const SPOTLIGHT_COUNT = 10;
 
 /**
  * The page's opening beat.
@@ -85,7 +78,9 @@ const SPOTLIGHT_COUNT = 4;
  * Asks for the same `(ANIME, 1, 20)` page as `TrendingAnimeRail` on purpose:
  * identical arguments mean an identical cache key, so the two share one
  * upstream AniList call instead of spending two of a ~30/min budget. Changing
- * this page size silently un-shares them.
+ * this page size silently un-shares them — note that means `SPOTLIGHT_COUNT`
+ * can't exceed 20 without a second request, and in practice the banner filter
+ * below is what bounds it.
  */
 export async function SpotlightSection() {
   const result = await getTrendingMedia("ANIME", 1, 20);
