@@ -6,6 +6,7 @@ import {
   getTrendingMedia,
 } from "@/actions/explore";
 import { MediaRail } from "@/components/home/media-rail";
+import { Spotlight } from "@/components/home/spotlight";
 
 /**
  * One async server component per home rail.
@@ -43,21 +44,64 @@ const exploreHref = (section: string) => `/explore?section=${section}`;
 
 /** Renders a rail from a settled action result, or nothing if it failed/empty. */
 function renderRail(
-  title: string,
+  {
+    eyebrow,
+    title,
+    meta,
+  }: { eyebrow: string; title: string; meta?: string },
   result: { data?: ExploreMediaItem[] },
   section: string,
 ) {
   return (
     <MediaRail
+      eyebrow={eyebrow}
       title={title}
+      meta={meta}
       items={result.data ?? []}
       seeAllHref={exploreHref(section)}
     />
   );
 }
 
+/** How many trending titles the hero cycles through. */
+const SPOTLIGHT_COUNT = 10;
+
+/**
+ * The page's opening beat.
+ *
+ * Prefers entries that actually have a `bannerImage` — AniList leaves it null
+ * often enough that taking the first four outright would land several on the
+ * blurred-cover fallback, and the banner is most of what makes the section read
+ * as a hero. Falls back to whatever came back if none have one, so a thin
+ * response degrades to the old look rather than to nothing.
+ *
+ * Asks for the same `(ANIME, 1, 20)` page as `TrendingAnimeRail` on purpose:
+ * identical arguments mean an identical cache key, so the two share one
+ * upstream AniList call instead of spending two of a ~30/min budget. Changing
+ * this page size silently un-shares them — note that means `SPOTLIGHT_COUNT`
+ * can't exceed 20 without a second request, and in practice the banner filter
+ * below is what bounds it.
+ */
+export async function SpotlightSection() {
+  const result = await getTrendingMedia("ANIME", 1, 20);
+  const all = result.data ?? [];
+  if (all.length === 0) return null;
+
+  const withBanner = all.filter((item) => item.bannerImage);
+  const picks = (withBanner.length > 0 ? withBanner : all).slice(
+    0,
+    SPOTLIGHT_COUNT,
+  );
+
+  return <Spotlight items={picks} />;
+}
+
 export async function AiringSoonRail() {
-  return renderRail("Airing Soon", await getAiringSoon(48, 20), "anime-airing");
+  return renderRail(
+    { eyebrow: "Schedule", title: "Airing soon", meta: "Next 48 hours" },
+    await getAiringSoon(48, 20),
+    "anime-airing",
+  );
 }
 
 export async function ThisSeasonRail({
@@ -69,7 +113,11 @@ export async function ThisSeasonRail({
 }) {
   const result = await getSeasonalAnime(season, year, "POPULARITY_DESC", 1, 20);
   return renderRail(
-    seasonLabel(season, year),
+    {
+      eyebrow: "Season",
+      title: "This season",
+      meta: seasonLabel(season, year),
+    },
     result,
     `anime-${season.toLowerCase()}`,
   );
@@ -83,25 +131,49 @@ export async function NextSeasonRail({
   year: number;
 }) {
   const result = await getSeasonalAnime(season, year, "POPULARITY_DESC", 1, 20);
-  return renderRail("Next Season", result, `anime-${season.toLowerCase()}`);
+  return renderRail(
+    {
+      eyebrow: "Season",
+      title: "Next season",
+      meta: seasonLabel(season, year),
+    },
+    result,
+    `anime-${season.toLowerCase()}`,
+  );
 }
 
 export async function TrendingAnimeRail() {
   const result = await getTrendingMedia("ANIME", 1, 20);
-  return renderRail("Trending Now", result, "anime-popular");
+  return renderRail(
+    { eyebrow: "Anime", title: "Trending now" },
+    result,
+    "anime-popular",
+  );
 }
 
 export async function TrendingMangaRail() {
   const result = await getTrendingMedia("MANGA", 1, 20);
-  return renderRail("Trending Manga", result, "manga-popular");
+  return renderRail(
+    { eyebrow: "Manga", title: "Trending now" },
+    result,
+    "manga-popular",
+  );
 }
 
 export async function NewAnimeRail() {
   const result = await getRecentlyAdded("ANIME", 1, 20);
-  return renderRail("Newly Added Anime", result, "anime-upcoming");
+  return renderRail(
+    { eyebrow: "Anime", title: "Newly added" },
+    result,
+    "anime-upcoming",
+  );
 }
 
 export async function NewMangaRail() {
   const result = await getRecentlyAdded("MANGA", 1, 20);
-  return renderRail("Newly Added Manga", result, "manga-upcoming");
+  return renderRail(
+    { eyebrow: "Manga", title: "Newly added" },
+    result,
+    "manga-upcoming",
+  );
 }

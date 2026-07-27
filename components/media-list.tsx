@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaAiringInfo } from "@/hooks/use-media-airing-info";
+import { DURATION, EASE_SOFT, SPRING_COUNTER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { statusDisplayMap, useMediaStore } from "@/store/media-store";
 
@@ -159,7 +160,7 @@ export function MediaList() {
 		return (
 			<div className="flex justify-center p-12">
 				<div className="text-center">
-					<p className="text-destructive mb-2">{error}</p>
+					<p className="mb-3 text-body text-destructive">{error}</p>
 					<Button onClick={() => fetchMedia()} variant="outline">
 						Try Again
 					</Button>
@@ -170,16 +171,14 @@ export function MediaList() {
 
 	return (
 		<div className="space-y-6">
-			<div className="mx-auto flex w-full max-w-4xl items-end justify-between gap-4 border-b border-border/60 pb-4">
+			<div className="mx-auto flex w-full max-w-4xl items-end justify-between gap-4 border-b border-hairline pb-5">
 				<div className="min-w-0">
-					<p className="font-mono text-[10px] uppercase text-muted-foreground">
-						Your library
-					</p>
-					<h2 className="font-display truncate text-2xl font-semibold">
+					<p className="eyebrow text-muted-foreground">Your library</p>
+					<h1 className="font-display mt-2 truncate text-page">
 						{activeMediaType === "anime" ? "Anime" : "Manga"}
-					</h2>
+					</h1>
 				</div>
-				<div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+				<div className="flex shrink-0 items-center gap-2 pb-1 text-meta text-muted-foreground">
 					<Library className="size-3.5" />
 					<AnimatePresence mode="popLayout" initial={false}>
 						<motion.span
@@ -187,6 +186,7 @@ export function MediaList() {
 							initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
 							animate={{ opacity: 1, y: 0 }}
 							exit={shouldReduceMotion ? undefined : { opacity: 0, y: 4 }}
+							transition={shouldReduceMotion ? { duration: 0 } : SPRING_COUNTER}
 							className="tabular-nums"
 						>
 							{total === 0
@@ -198,14 +198,14 @@ export function MediaList() {
 			</div>
 
 			{/* ── Search + sort bar ── */}
-			<div className="flex flex-col sm:flex-row gap-4 items-center justify-between max-w-4xl mx-auto w-full">
-				<div className="relative flex-1 w-full max-w-md">
-					<Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+			<div className="mx-auto flex w-full max-w-4xl flex-col items-center justify-between gap-3 sm:flex-row">
+				<div className="relative w-full max-w-md flex-1">
+					<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 					<Input
 						id="media-list-search"
 						data-shortcut-search="true"
-						placeholder="Search your list..."
-						className="pl-10 pr-12 rounded-full bg-secondary/30"
+						placeholder="Search your list…"
+						className="rounded-full pl-9.5 pr-12"
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
 					/>
@@ -213,25 +213,32 @@ export function MediaList() {
 						/
 					</Kbd>
 				</div>
-				<div className="flex items-center gap-2">
+				{/*
+				 * Both controls sit at the default size so they match the search
+				 * field's height. They were `size="sm"`, which put two 24px buttons
+				 * next to a 40px input — the row read as three unrelated things
+				 * rather than one toolbar.
+				 */}
+				<div className="flex w-full items-center gap-2 sm:w-auto">
 					<SyncButton />
-					{/* Sort dropdown */}
 					<DropdownMenu>
-						<DropdownMenuTrigger>
-							<Button variant="outline" size="sm" className="gap-1.5">
-								<ArrowUpDown className="size-3.5" />
-								{sortOptions.find((o) => o.value === activeSort)?.label ??
-									"Sort"}
-							</Button>
-						</DropdownMenuTrigger>
+						<DropdownMenuTrigger
+							render={
+								<Button variant="outline" className="gap-1.5">
+									<ArrowUpDown className="size-3.5" />
+									{sortOptions.find((o) => o.value === activeSort)?.label ??
+										"Sort"}
+								</Button>
+							}
+						/>
 						<DropdownMenuContent align="end" className="w-44">
 							{sortOptions.map((opt) => (
 								<DropdownMenuItem
 									key={opt.value}
 									onClick={() => setActiveSort(opt.value)}
 									className={cn(
-										"flex items-center justify-between cursor-pointer",
-										activeSort === opt.value && "text-primary font-medium",
+										"flex cursor-pointer items-center justify-between",
+										activeSort === opt.value && "font-medium text-primary",
 									)}
 								>
 									{opt.label}
@@ -243,31 +250,45 @@ export function MediaList() {
 				</div>
 			</div>
 
-			{/* ── Filter buttons ── */}
-			<div className="flex overflow-x-auto pb-1.5 sm:pb-0 sm:flex-wrap justify-start sm:justify-center gap-1.5 sm:gap-2 max-w-4xl mx-auto w-full no-scrollbar -mx-3 px-3 sm:mx-auto sm:px-0 scroll-smooth select-none">
+			{/* ── Filter chips ── */}
+			{/* The negative margin lives on the scroller, not on the centred
+			    wrapper — the two `mx` rules cancel each other otherwise, and the
+			    row loses its edge-to-edge bleed on phones. */}
+			<div className="mx-auto w-full max-w-4xl">
+				<div className="no-scrollbar -mx-3 flex select-none justify-start gap-2 overflow-x-auto scroll-smooth px-3 pb-1.5 sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0 sm:pb-0">
 				{filterOptions.map((filter) => (
-					<Button
+					<button
 						key={filter}
-						variant="ghost"
-						size="sm"
+						type="button"
 						onClick={() => setActiveFilter(filter)}
 						aria-pressed={activeFilter === filter}
+						/*
+						 * Plain buttons rather than `Button variant="ghost"`. A chip
+						 * group wants one shape with two states; layering an override
+						 * on top of a variant meant the active chip inherited the
+						 * ghost hover (`hover:bg-primary hover:text-secondary-foreground`
+						 * — a foreground token from a different scale) and flickered
+						 * to an unrelated colour when you moused over the selected one.
+						 */
 						className={cn(
-							"shrink-0 rounded-full border px-4 transition-none sm:shrink",
+							"focus-ring inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 text-meta font-medium",
+							"transition-[background-color,border-color,color,box-shadow] duration-150 ease-[var(--ease-out-snap)] sm:shrink",
 							activeFilter === filter
-								? "border-primary bg-primary text-primary-foreground hover:bg-primary hover:text-secondary-foreground"
-								: "border-transparent bg-secondary/40 text-muted-foreground hover:bg-secondary hover:text-foreground",
+								? "border-transparent bg-primary text-primary-foreground shadow-[0_1px_2px_-1px_rgb(0_0_0/0.28)]"
+								: "border-hairline text-muted-foreground hover:border-hairline-strong hover:bg-foreground/[0.04] hover:text-foreground",
 						)}
 					>
 						{getFilterLabel(filter)}
-					</Button>
+					</button>
 				))}
+				</div>
 			</div>
 
 			{isLoading ? (
 				<motion.div
 					initial={shouldReduceMotion ? false : { opacity: 0 }}
 					animate={{ opacity: 1 }}
+					transition={{ duration: shouldReduceMotion ? 0 : DURATION.base }}
 					className="space-y-6"
 				>
 					{/*
@@ -287,7 +308,7 @@ export function MediaList() {
 			) : (
 				<>
 					{/* ── TOP pagination ── */}
-					<div className="max-w-4xl mx-auto">
+					<div className="mx-auto max-w-4xl">
 						<PaginationStrip
 							page={page}
 							totalPages={totalPages}
@@ -296,7 +317,7 @@ export function MediaList() {
 					</div>
 
 					{/* ── Grid ── */}
-					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
 						{pageItems.map((item) => (
 							<MediaCard
 								key={item.id}
@@ -312,23 +333,31 @@ export function MediaList() {
 
 					{pageItems.length === 0 && (
 						<motion.div
-							initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+							initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
 							animate={{ opacity: 1, y: 0 }}
-							className="flex flex-col items-center py-12 text-center text-muted-foreground"
+							transition={{
+								duration: shouldReduceMotion ? 0 : DURATION.slow,
+								ease: EASE_SOFT,
+							}}
+							className="flex flex-col items-center gap-4 py-16 text-center"
 						>
-							<div className="mb-3 flex size-10 items-center justify-center rounded-full bg-muted">
-								<SearchX className="size-5" />
+							<div className="flex size-12 items-center justify-center rounded-2xl bg-foreground/[0.05] ring-1 ring-hairline">
+								<SearchX className="size-5 text-muted-foreground" />
 							</div>
-							<p className="text-sm">
-								{searchQuery
-									? `No matches found for "${searchQuery}"`
-									: "No entries in this category"}
-							</p>
+							<div className="space-y-1.5">
+								<p className="text-body font-medium">
+									{searchQuery ? "No matches" : "Nothing here yet"}
+								</p>
+								<p className="max-w-xs text-meta text-muted-foreground">
+									{searchQuery
+										? `Nothing in your library matches “${searchQuery}”.`
+										: `No ${activeMediaType} entries with this status. Add one from Explore, or press Ctrl/⌘ K to search.`}
+								</p>
+							</div>
 							{searchQuery && (
 								<Button
-									variant="ghost"
+									variant="outline"
 									size="sm"
-									className="mt-2"
 									onClick={() => setSearchQuery("")}
 								>
 									Clear search
@@ -338,7 +367,7 @@ export function MediaList() {
 					)}
 
 					{/* ── BOTTOM pagination ── */}
-					<div className="max-w-4xl mx-auto">
+					<div className="mx-auto max-w-4xl">
 						<PaginationStrip
 							page={page}
 							totalPages={totalPages}

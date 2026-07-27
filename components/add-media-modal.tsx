@@ -90,7 +90,7 @@ function ResultCard({
       className={cn(
         "group grid w-full min-w-0 grid-cols-[3.5rem_minmax(0,1fr)_2rem] items-center gap-3 rounded-lg border p-3 text-left transition-all duration-200",
         "cursor-pointer hover:border-primary/40 hover:bg-primary/5",
-        added && "border-green-500/40 bg-green-500/5",
+        added && "border-status-completed/40 bg-status-completed/5",
       )}
       disabled={adding || added}
       onClick={() => !adding && !added && onAdd(result)}
@@ -133,7 +133,7 @@ function ResultCard({
           {total && <span>{total} {result.type === "ANIME" ? "eps" : "ch"}</span>}
           {result.averageScore && (
             <span className="flex items-center gap-0.5">
-              <Star className="size-3 fill-yellow-400 text-yellow-400" />
+              <Star className="size-3 fill-status-paused text-status-paused" />
               {(result.averageScore / 10).toFixed(1)}
             </span>
           )}
@@ -143,7 +143,7 @@ function ResultCard({
       {/* Action */}
       <div className="size-8 justify-self-end">
         {added ? (
-          <div className="flex size-8 items-center justify-center rounded-full bg-green-500/20 text-green-600">
+          <div className="flex size-8 items-center justify-center rounded-full bg-status-completed/20 text-status-completed">
             <Check className="size-4" />
           </div>
         ) : adding ? (
@@ -489,7 +489,7 @@ function ModalContent({
           {/* Rating */}
           <div className="space-y-2">
             <Label htmlFor="add-rating" className="flex items-center gap-1.5">
-              <Star className="size-3.5 text-yellow-500 fill-yellow-500" />
+              <Star className="size-3.5 text-status-paused fill-status-paused" />
               Rating (0 – 10)
             </Label>
             <div className="flex items-center gap-2">
@@ -526,7 +526,7 @@ function ModalContent({
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-2 border-t bg-muted/30 px-4 py-3 sm:flex sm:items-center sm:justify-between sm:px-5">
+        <div className="mt-5 grid grid-cols-2 gap-2 border-t border-hairline bg-foreground/[0.03] px-4 py-3 sm:flex sm:items-center sm:justify-between sm:px-5">
           {existingItem ? (
             <Button
               type="button"
@@ -668,9 +668,9 @@ function ModalContent({
 
       {/* Footer */}
       {addedIds.size > 0 && (
-        <div className="flex items-center justify-between gap-3 border-t bg-muted/30 px-4 py-3 sm:px-5">
+        <div className="flex items-center justify-between gap-3 border-t border-hairline bg-foreground/[0.03] px-4 py-3 sm:px-5">
           <p className="text-xs text-muted-foreground">
-            <span className="text-green-600 font-medium">{addedIds.size}</span>{" "}
+            <span className="text-status-completed font-medium">{addedIds.size}</span>{" "}
             {addedIds.size === 1 ? "entry" : "entries"} added to your list
           </p>
           <Button size="sm" variant="ghost" onClick={onClose}>

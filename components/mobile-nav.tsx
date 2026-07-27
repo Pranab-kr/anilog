@@ -9,6 +9,7 @@ import type { MediaType } from "@/actions/media";
 import { AddMediaModal } from "@/components/add-media-modal";
 import { useMobileBreakpoint } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { SPRING_MARKER } from "@/lib/motion";
 import { useMediaStore } from "@/store/media-store";
 
 /**
@@ -43,15 +44,15 @@ export function MobileNav() {
 
   const tabClass = (active: boolean) =>
     cn(
-      "relative isolate flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[10px] font-medium transition-colors",
-      active ? "text-primary" : "text-muted-foreground",
+      "focus-ring-inset relative isolate flex min-h-12 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-micro font-medium transition-colors duration-150 ease-[var(--ease-out-snap)]",
+      active ? "text-primary" : "text-muted-foreground active:text-foreground",
     );
 
   const activeMarker = (
     <motion.span
       layoutId="mobile-navigation-active"
-      className="absolute inset-x-1 inset-y-0 -z-10 rounded-lg bg-primary/10"
-      transition={{ type: "spring", stiffness: 460, damping: 34 }}
+      className="absolute inset-x-1 inset-y-0 -z-10 rounded-xl bg-primary/10 ring-1 ring-primary/20"
+      transition={SPRING_MARKER}
     />
   );
 
@@ -75,7 +76,13 @@ export function MobileNav() {
          * home indicator — the layout already sets `viewportFit: "cover"`, so
          * without it the bar sits underneath the gesture area.
          */
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-border/70 bg-app-shell/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
+        /*
+         * The upward shadow is what makes the bar read as floating over the
+         * content rather than being the bottom edge of it — the same trick the
+         * header uses on scroll, mirrored. A border alone leaves the bar
+         * sitting in the page's own plane.
+         */
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-hairline bg-app-shell/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl"
       >
         <div className="mx-auto flex max-w-lg items-stretch gap-0.5 px-2 py-1.5">
           <Link

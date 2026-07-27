@@ -13,6 +13,7 @@ import { getSeasonalAnime } from "@/actions/explore";
 import type { ExploreMediaItem } from "@/actions/explore";
 import { ExploreMediaGrid } from "./explore-media-grid";
 import { AddMediaModal } from "@/components/add-media-modal";
+import { SectionHeader } from "@/components/section-header";
 
 type Season = "WINTER" | "SPRING" | "SUMMER" | "FALL";
 type SortOption = "POPULARITY_DESC" | "SCORE_DESC" | "START_DATE" | "END_DATE";
@@ -24,11 +25,18 @@ interface SeasonIcon {
   color: string;
 }
 
+/*
+ * Season tints come from the theme's status hues rather than stock Tailwind
+ * (`text-blue-400`, `text-pink-400`, `text-yellow-400`, `text-orange-400`).
+ * The four are still visibly distinct from one another — that's all this needs
+ * to do — but on gruvbox they're now gruvbox colours instead of four imports
+ * from a palette the rest of the screen doesn't use.
+ */
 const SEASON_ICONS: SeasonIcon[] = [
-  { icon: <Snowflake className="h-5 w-5" />, label: "Winter", value: "WINTER", color: "text-blue-400" },
-  { icon: <Flower2 className="h-5 w-5" />, label: "Spring", value: "SPRING", color: "text-pink-400" },
-  { icon: <Sun className="h-5 w-5" />, label: "Summer", value: "SUMMER", color: "text-yellow-400" },
-  { icon: <CloudRain className="h-5 w-5" />, label: "Fall", value: "FALL", color: "text-orange-400" },
+  { icon: <Snowflake className="size-5" />, label: "Winter", value: "WINTER", color: "text-status-watching" },
+  { icon: <Flower2 className="size-5" />, label: "Spring", value: "SPRING", color: "text-status-rewatching" },
+  { icon: <Sun className="size-5" />, label: "Summer", value: "SUMMER", color: "text-status-paused" },
+  { icon: <CloudRain className="size-5" />, label: "Fall", value: "FALL", color: "text-status-plan" },
 ];
 
 export const SEASON_SORT_OPTIONS: SortOptionItem<SortOption>[] = [
@@ -95,19 +103,22 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
   const selectedSeasonObj = SEASON_ICONS.find((s) => s.value === season)!;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">
-          {selectedSeasonObj.label} {year}
-        </h2>
-        <SortTriggerButton
-          onClick={() => setFilterOpen(true)}
-          label={
-            SEASON_SORT_OPTIONS.find((o) => o.value === sort)?.label ?? "Sort"
-          }
-        />
-      </div>
+      <SectionHeader
+        eyebrow="Season"
+        title={`${selectedSeasonObj.label} ${year}`}
+        size="lg"
+        className="border-b border-hairline pb-4"
+        actions={
+          <SortTriggerButton
+            onClick={() => setFilterOpen(true)}
+            label={
+              SEASON_SORT_OPTIONS.find((o) => o.value === sort)?.label ?? "Sort"
+            }
+          />
+        }
+      />
 
       {/* Year strip */}
       <YearStrip years={years} value={year} onChange={setYear} />
@@ -118,11 +129,13 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
           <button
             key={s.value}
             onClick={() => setSeason(s.value)}
+            aria-pressed={season === s.value}
             className={cn(
-              "flex-1 flex flex-col items-center gap-1 py-2 rounded-xl border text-xs font-medium transition-all",
+              "focus-ring flex flex-1 flex-col items-center gap-1.5 rounded-xl border py-2.5 text-meta font-medium",
+              "transition-[background-color,border-color,color,box-shadow] duration-150 ease-[var(--ease-out-snap)]",
               season === s.value
-                ? "bg-primary/10 border-primary text-primary"
-                : "border-border text-muted-foreground hover:border-primary/40",
+                ? "border-primary/40 bg-primary/10 text-foreground shadow-[0_1px_2px_-1px_rgb(0_0_0/0.2)]"
+                : "border-hairline text-muted-foreground hover:border-hairline-strong hover:bg-foreground/[0.04] hover:text-foreground",
             )}
           >
             <span className={s.color}>{s.icon}</span>

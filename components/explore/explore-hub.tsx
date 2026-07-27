@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
+import { DURATION, SPRING_MARKER, SPRING_PRESS } from "@/lib/motion";
 import { ExploreSearch } from "@/components/explore/explore-search";
 import { SeasonBrowser } from "@/components/explore/season-browser";
 import { AiringCalendar } from "@/components/explore/airing-calendar";
@@ -121,28 +122,54 @@ export function ExploreHub() {
 
   /* ── Nav button (desktop sidebar) ── */
   function renderNavButton(section: NavSection) {
+    const isActive = desktopActive === section.id;
+
     return (
       <button
         key={section.id}
         id={`explore-nav-${section.id}`}
         onClick={() => setActive(section.id)}
-        aria-pressed={desktopActive === section.id}
+        aria-pressed={isActive}
         className={cn(
-          "relative isolate flex w-full items-center gap-2 overflow-hidden rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors",
-          desktopActive === section.id
-            ? "text-primary"
-            : "text-muted-foreground hover:text-foreground hover:bg-muted/60",
+          "focus-ring relative isolate flex w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 py-2 text-left text-body font-medium",
+          "transition-colors duration-150 ease-[var(--ease-out-snap)]",
+          isActive
+            ? "text-foreground"
+            : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
         )}
       >
-        {desktopActive === section.id && (
+        {isActive && (
           <motion.span
             layoutId="explore-navigation-active"
-            className="absolute inset-0 -z-10 rounded-lg bg-primary/10"
-            transition={{ type: "spring", stiffness: 440, damping: 34 }}
+            className="absolute inset-0 -z-10 rounded-lg bg-foreground/[0.06] ring-1 ring-hairline"
+            transition={SPRING_MARKER}
           />
         )}
-        <span className={cn("relative shrink-0", desktopActive === section.id && "text-primary")}>{section.icon}</span>
-        <span className="relative">{section.label}</span>
+        {/*
+         * A 2px bar on the leading edge, not just a tint.
+         *
+         * With fifteen entries in this rail the selected one has to be findable
+         * from the edge of the list rather than by reading it — the tinted pill
+         * alone put the only signal behind the label, where it competes with
+         * fourteen others of the same shape.
+         */}
+        {isActive && (
+          <motion.span
+            layoutId="explore-navigation-bar"
+            aria-hidden="true"
+            className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-primary"
+            transition={SPRING_MARKER}
+          />
+        )}
+        <span
+          className={cn(
+            "relative shrink-0 [&_svg]:size-4",
+            isActive && "text-primary",
+          )}
+        >
+          {section.icon}
+        </span>
+        <span className="relative truncate">{section.label}</span>
       </button>
     );
   }
@@ -158,50 +185,59 @@ export function ExploreHub() {
           key={section.id}
           id={`explore-grid-${section.id}`}
           onClick={() => setActive(section.id)}
-          whileHover={shouldReduceMotion ? undefined : { x: 2 }}
-          whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
-          className="flex items-center justify-between rounded-lg border border-border/60 bg-card px-3 py-3 text-left text-sm font-medium transition-colors hover:border-primary/40 hover:bg-primary/5"
+          whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
+          transition={SPRING_PRESS}
+          className="focus-ring group flex items-center justify-between gap-2 rounded-xl bg-card px-3 py-3 text-left text-body font-medium shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] active:shadow-none"
         >
-          <span className="flex items-center gap-3">
-            <span className="text-muted-foreground">{section.icon}</span>
-            {section.label}
+          <span className="flex min-w-0 items-center gap-2.5">
+            {/*
+             * The icon gets its own tinted tile. Fifteen unadorned glyphs down
+             * a two-column grid read as a settings list; giving each one a
+             * surface makes the grid scannable by shape and colour first.
+             */}
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15 [&_svg]:size-4">
+              {section.icon}
+            </span>
+            <span className="truncate">{section.label}</span>
           </span>
-          <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 ease-[var(--ease-out-soft)] group-active:translate-x-0.5" />
         </motion.button>
       );
     }
 
+    const groupHeading = (icon: React.ReactNode, label: string) => (
+      <div className="mb-3 flex items-center gap-2">
+        <span className="text-muted-foreground [&_svg]:size-4">{icon}</span>
+        <p className="eyebrow text-muted-foreground">{label}</p>
+      </div>
+    );
+
     return (
-      <div className="space-y-6">
+      <div className="space-y-8">
         {/* Search bar shortcut */}
         <motion.button
           id="explore-search-shortcut"
           onClick={() => setActive("search")}
           whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
-          className="flex w-full items-center gap-3 rounded-lg border border-border/50 bg-muted/60 px-4 py-3.5 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+          transition={SPRING_PRESS}
+          className="focus-ring flex w-full items-center gap-3 rounded-xl bg-card px-4 py-3.5 text-left text-body text-muted-foreground shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] active:shadow-none"
         >
-          <Search className="h-5 w-5 shrink-0" />
-          <span>Anime, Manga, and More…</span>
+          <Search className="size-4 shrink-0" />
+          <span>Anime, manga, and more…</span>
         </motion.button>
 
         {/* Anime section */}
         <div>
-          <div className="flex items-center gap-2 mb-3">
-            <Tv className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold">Anime</h2>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
+          {groupHeading(<Tv />, "Anime")}
+          <div className="grid grid-cols-2 gap-2.5">
             {animeItems.map(renderGridButton)}
           </div>
         </div>
 
         {/* Manga section */}
         <div>
-          <div className="flex items-center gap-2 mb-3">
-            <BookOpen className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold">Manga</h2>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
+          {groupHeading(<BookOpen />, "Manga")}
+          <div className="grid grid-cols-2 gap-2.5">
             {mangaItems.map(renderGridButton)}
           </div>
         </div>
@@ -264,26 +300,26 @@ export function ExploreHub() {
   const contentSection = active ?? desktopActive;
 
   return (
-    <div className="flex gap-6">
+    <div className="flex gap-8">
       {/* ── Desktop sidebar ── */}
-      <aside className="hidden lg:flex flex-col w-52 shrink-0">
-        <div className="sticky top-20 space-y-4">
+      <aside className="hidden w-52 shrink-0 flex-col lg:flex">
+        <div className="sticky top-20 space-y-5">
           {renderNavButton(NAV_SECTIONS[0])}
 
           <div>
-            <div className="flex items-center gap-2 px-3 mb-1">
-              <Tv className="h-4 w-4 text-muted-foreground" />
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Anime</p>
+            <div className="mb-2 flex items-center gap-2 px-2.5">
+              <Tv className="size-3.5 text-muted-foreground" />
+              <p className="eyebrow text-muted-foreground">Anime</p>
             </div>
-            {animeSections.map(renderNavButton)}
+            <div className="space-y-0.5">{animeSections.map(renderNavButton)}</div>
           </div>
 
           <div>
-            <div className="flex items-center gap-2 px-3 mb-1">
-              <BookOpen className="h-4 w-4 text-muted-foreground" />
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Manga</p>
+            <div className="mb-2 flex items-center gap-2 px-2.5">
+              <BookOpen className="size-3.5 text-muted-foreground" />
+              <p className="eyebrow text-muted-foreground">Manga</p>
             </div>
-            {mangaSections.map(renderNavButton)}
+            <div className="space-y-0.5">{mangaSections.map(renderNavButton)}</div>
           </div>
         </div>
       </aside>
@@ -310,15 +346,15 @@ export function ExploreHub() {
               initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
+              transition={{ duration: shouldReduceMotion ? 0 : DURATION.fast }}
               className="space-y-4"
             >
               {active !== null && (
                 <button
                   onClick={() => setActive(null)}
-                  className="-ml-2 mb-2 flex min-h-9 items-center gap-1 px-2 text-sm text-muted-foreground transition-colors hover:text-foreground lg:hidden"
+                  className="focus-ring group -ml-2 mb-2 flex min-h-9 items-center gap-1 rounded-md px-2 text-body text-muted-foreground transition-colors hover:text-foreground lg:hidden"
                 >
-                  <ChevronLeft className="size-4" />
+                  <ChevronLeft className="size-4 transition-transform duration-200 ease-[var(--ease-out-soft)] group-active:-translate-x-0.5" />
                   Back to Explore
                 </button>
               )}

@@ -303,13 +303,13 @@ export function SettingsForm() {
 	};
 
 	return (
-		<div className="max-w-3xl mx-auto space-y-6">
+		<div className="mx-auto max-w-3xl space-y-5">
 			{/* Card 1: AniList Connection */}
-			<Card className="border border-border">
+			<Card>
 				<CardHeader>
-					<CardTitle className="text-lg font-semibold flex items-center gap-2">
+					<CardTitle className="flex items-center gap-2">
 						{connection?.connected ? (
-							<CheckCircle2 className="size-5 text-green-500" />
+							<CheckCircle2 className="size-5 text-status-completed" />
 						) : (
 							<Link2 className="size-5" />
 						)}
@@ -327,7 +327,7 @@ export function SettingsForm() {
 							<span>Checking connection status...</span>
 						</div>
 					) : !configured ? (
-						<div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+						<div className="rounded-xl bg-destructive/10 p-3 ring-1 ring-destructive/25 text-sm text-destructive">
 							<p className="font-semibold flex items-center gap-1.5">
 								<AlertTriangle className="size-4" />
 								Credentials Missing
@@ -340,7 +340,7 @@ export function SettingsForm() {
 						</div>
 					) : connection?.connected ? (
 						<div className="space-y-4">
-							<div className="rounded-lg border bg-muted/30 p-4 flex items-center justify-between">
+							<div className="rounded-xl bg-foreground/[0.04] p-4 ring-1 ring-hairline flex items-center justify-between">
 								<div className="space-y-1">
 									<div className="text-sm font-medium">Account Linked</div>
 									<div className="text-xs text-muted-foreground">
@@ -379,7 +379,7 @@ export function SettingsForm() {
 					)}
 				</CardContent>
 				{configured && !anilistLoading && (
-					<CardFooter className="border-t bg-muted/10 justify-end py-3">
+					<CardFooter className="justify-end border-t border-hairline py-3">
 						{connection?.connected ? (
 							<Button
 								variant="destructive"
@@ -410,9 +410,9 @@ export function SettingsForm() {
 			</Card>
 
 			{/* Card 2: Import Library */}
-			<Card className="border border-border">
+			<Card>
 				<CardHeader>
-					<CardTitle className="text-lg font-semibold flex items-center gap-2">
+					<CardTitle className="flex items-center gap-2">
 						<Download className="size-5" />
 						Import AniList Library
 					</CardTitle>
@@ -459,10 +459,10 @@ export function SettingsForm() {
 					</form>
 
 					{importResult && (
-						<div className="rounded-lg border bg-muted/30 p-4 text-sm space-y-1.5 max-w-xl">
+						<div className="rounded-xl bg-foreground/[0.04] p-4 ring-1 ring-hairline text-sm space-y-1.5 max-w-xl">
 							<div className="font-semibold flex items-center gap-1.5">
 								{importResult.status === "completed" ? (
-									<CheckCircle2 className="size-4 text-green-500" />
+									<CheckCircle2 className="size-4 text-status-completed" />
 								) : importResult.status === "failed" ? (
 									<AlertTriangle className="size-4 text-destructive" />
 								) : (
@@ -477,11 +477,11 @@ export function SettingsForm() {
 								</span>
 							</div>
 							<p className="text-xs text-muted-foreground">
-								<span className="text-green-600 font-medium">
+								<span className="text-status-completed font-medium">
 									{importResult.imported} new entries
 								</span>
 								{" · "}
-								<span className="text-blue-600 font-medium">
+								<span className="text-status-watching font-medium">
 									{importResult.updated} updated
 								</span>
 							</p>
@@ -502,7 +502,7 @@ export function SettingsForm() {
 					)}
 
 					{importError && (
-						<div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive max-w-xl">
+						<div className="rounded-xl bg-destructive/10 p-4 ring-1 ring-destructive/25 text-sm text-destructive max-w-xl">
 							<div className="font-semibold flex items-center gap-1.5">
 								<AlertTriangle className="size-4" />
 								<span>Error during Import</span>
@@ -521,9 +521,9 @@ export function SettingsForm() {
 			</Card>
 
 			{/* Card 3: Export Library */}
-			<Card className="border border-border">
+			<Card>
 				<CardHeader>
-					<CardTitle className="text-lg font-semibold flex items-center gap-2">
+					<CardTitle className="flex items-center gap-2">
 						<Upload className="size-5" />
 						Export Library
 					</CardTitle>
@@ -594,9 +594,9 @@ export function SettingsForm() {
 			</Card>
 
 			{/* Card 4: Danger Zone / Clear List */}
-			<Card className="border border-destructive/30 bg-destructive/5">
+			<Card className="bg-destructive/5 shadow-none ring-1 ring-destructive/25">
 				<CardHeader>
-					<CardTitle className="text-lg font-semibold flex items-center gap-2 text-destructive">
+					<CardTitle className="flex items-center gap-2 text-destructive">
 						<Trash2 className="size-5" />
 						Danger Zone
 					</CardTitle>
@@ -617,7 +617,7 @@ export function SettingsForm() {
 						</p>
 					</div>
 				</CardContent>
-				<CardFooter className="border-t border-destructive/10 bg-destructive/5 justify-end py-3">
+				<CardFooter className="justify-end border-t border-destructive/15 py-3">
 					<Button
 						variant="destructive"
 						size="sm"
@@ -631,9 +631,9 @@ export function SettingsForm() {
 			</Card>
 
 			{/* Card 5: Account Settings / Logout */}
-			<Card className="border border-border">
+			<Card>
 				<CardHeader>
-					<CardTitle className="text-lg font-semibold flex items-center gap-2">
+					<CardTitle className="flex items-center gap-2">
 						<LogOut className="size-5" />
 						Account
 					</CardTitle>

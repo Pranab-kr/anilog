@@ -140,9 +140,9 @@ export function AniListImportModal({ onImported }: AniListImportModalProps) {
                       : "Import queued"}
                 </p>
                 <p className="text-muted-foreground">
-                  <span className="text-green-600">{result.imported} new</span>
+                  <span className="text-status-completed">{result.imported} new</span>
                   {" · "}
-                  <span className="text-blue-600">{result.updated} updated</span>
+                  <span className="text-status-watching">{result.updated} updated</span>
                 </p>
                 {result.errors && (
                   <div className="space-y-1 text-destructive text-xs">

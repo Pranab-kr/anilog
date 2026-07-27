@@ -57,7 +57,7 @@ export function AniListConnectButton() {
           {loading ? (
             <Spinner className="size-4" />
           ) : connection?.connected ? (
-            <CheckCircle2 className="size-4 text-green-500" />
+            <CheckCircle2 className="size-4 text-status-completed" />
           ) : (
             <Link2 className="size-4" />
           )}
