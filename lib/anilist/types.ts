@@ -60,8 +60,11 @@ export interface AniListSearchResult {
   id: number;
   title: { romaji: string | null; english: string | null; native: string | null };
   type: AniListMediaType | null;
+  format: string | null;
   coverImage: { large: string | null; medium: string | null };
   episodes: number | null;
   chapters: number | null;
   averageScore: number | null;
+  seasonYear: number | null;
+  startDate: { year: number | null } | null;
 }

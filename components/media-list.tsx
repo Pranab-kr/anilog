@@ -4,10 +4,12 @@ import {
 	ArrowUpDown,
 	Check,
 	Library,
+	Loader2,
 	Search,
 	SearchX,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useState } from "react";
 import type { MediaSort, MediaStatus } from "@/actions/media";
 import { MediaCard } from "@/components/media-card";
 import { MediaListGridSkeleton } from "@/components/skeletons";
@@ -20,7 +22,6 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Kbd } from "@/components/ui/kbd";
 import {
 	Pagination,
 	PaginationContent,
@@ -141,6 +142,7 @@ export function MediaList() {
 		getFilteredMedia,
 		activeMediaType,
 	} = useMediaStore();
+	const [draftQuery, setDraftQuery] = useState(searchQuery);
 
 	const pageItems = getFilteredMedia();
 	const { airingInfo } = useMediaAiringInfo(
@@ -150,6 +152,16 @@ export function MediaList() {
 				: [],
 		),
 	);
+
+	useEffect(() => {
+		setDraftQuery(searchQuery);
+	}, [searchQuery]);
+
+	const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (isLoading) return;
+		setSearchQuery(draftQuery.trim());
+	};
 
 	const getFilterLabel = (filter: FilterStatus): string => {
 		if (filter === "All") return "All";
@@ -199,20 +211,32 @@ export function MediaList() {
 
 			{/* ── Search + sort bar ── */}
 			<div className="mx-auto flex w-full max-w-4xl flex-col items-center justify-between gap-3 sm:flex-row">
-				<div className="relative w-full max-w-md flex-1">
+				<form
+					className="relative w-full max-w-md flex-1"
+					onSubmit={handleSearch}
+				>
 					<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 					<Input
 						id="media-list-search"
 						data-shortcut-search="true"
 						placeholder="Search your list…"
 						className="rounded-full pl-9.5 pr-12"
-						value={searchQuery}
-						onChange={(e) => setSearchQuery(e.target.value)}
+						value={draftQuery}
+						onChange={(e) => setDraftQuery(e.target.value)}
 					/>
-					<Kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 sm:inline-flex">
-						/
-					</Kbd>
-				</div>
+					<button
+						type="submit"
+						disabled={isLoading}
+						className="focus-ring absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
+						aria-label="Search library"
+					>
+						{isLoading ? (
+							<Loader2 className="size-4 animate-spin" />
+						) : (
+							<Search className="size-4" />
+						)}
+					</button>
+				</form>
 				{/*
 				 * Both controls sit at the default size so they match the search
 				 * field's height. They were `size="sm"`, which put two 24px buttons
@@ -358,7 +382,10 @@ export function MediaList() {
 								<Button
 									variant="outline"
 									size="sm"
-									onClick={() => setSearchQuery("")}
+									onClick={() => {
+										setDraftQuery("");
+										setSearchQuery("");
+									}}
 								>
 									Clear search
 								</Button>

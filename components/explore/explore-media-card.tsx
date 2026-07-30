@@ -86,6 +86,7 @@ export function ExploreMediaCard({
   const score = item.averageScore ? Math.round(item.averageScore) : null;
   const cover = item.coverImage.extraLarge ?? item.coverImage.large;
   const isAnime = item.type === "ANIME";
+  const airedYear = item.seasonYear ?? item.startDate?.year;
 
   const [isActionLoading, setIsActionLoading] = useState(false);
 
@@ -308,10 +309,19 @@ export function ExploreMediaCard({
             {title}
           </p>
         </div>
-        {item.format && (
-          <Badge variant="secondary" className="mt-1.5 h-4 w-fit px-1.5 text-[10px]">
-            {item.format.replace(/_/g, " ")}
-          </Badge>
+        {(item.format || airedYear) && (
+          <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
+            {item.format && (
+              <Badge variant="secondary" className="h-4 w-fit px-1.5 text-[10px]">
+                {item.format.replace(/_/g, " ")}
+              </Badge>
+            )}
+            {airedYear && (
+              <span className="truncate text-[10px] tabular-nums text-muted-foreground">
+                {airedYear}
+              </span>
+            )}
+          </div>
         )}
       </div>
     </motion.div>

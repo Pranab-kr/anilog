@@ -106,6 +106,14 @@ function EditMediaForm({
 
 	const progressLabel = mediaType === "anime" ? "Episodes" : "Chapters";
 	const repeatLabel = mediaType === "anime" ? "Rewatch count" : "Reread count";
+	const handleStatusChange = (nextStatus: MediaStatus) => {
+		if (nextStatus === "completed" && total > 0) {
+			setProgress(total);
+		} else if (nextStatus === "rewatching" && status !== "rewatching") {
+			setProgress(0);
+		}
+		setStatus(nextStatus);
+	};
 
 	return (
 		<DialogContent
@@ -150,7 +158,7 @@ function EditMediaForm({
 							<Label htmlFor="edit-status">Status</Label>
 							<Select
 								value={status}
-								onValueChange={(v) => setStatus(v as MediaStatus)}
+								onValueChange={(v) => handleStatusChange(v as MediaStatus)}
 								disabled={isSubmitting}
 							>
 								<SelectTrigger id="edit-status" className="w-full">

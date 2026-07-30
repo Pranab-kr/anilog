@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useMediaStore } from "@/store/media-store";
@@ -83,6 +84,8 @@ function ResultCard({
   const title = pickTitle(result);
   const cover = pickCover(result);
   const total = pickTotal(result);
+  const year = result.seasonYear ?? result.startDate?.year;
+  const format = result.format?.replace(/_/g, " ") ?? result.type;
 
   return (
     <button
@@ -127,9 +130,12 @@ function ResultCard({
           </p>
         )}
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span className="rounded-md bg-muted px-1.5 py-0.5 capitalize">
-            {result.type?.toLowerCase()}
-          </span>
+          {format && (
+            <span className="rounded-md bg-muted px-1.5 py-0.5">
+              {format}
+            </span>
+          )}
+          {year && <span className="tabular-nums">{year}</span>}
           {total && <span>{total} {result.type === "ANIME" ? "eps" : "ch"}</span>}
           {result.averageScore && (
             <span className="flex items-center gap-0.5">
@@ -160,6 +166,20 @@ function ResultCard({
   );
 }
 
+function SearchResultSkeleton() {
+  return (
+    <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_2rem] items-center gap-3 rounded-lg border p-3">
+      <Skeleton className="size-14 rounded-lg" />
+      <div className="min-w-0 space-y-2">
+        <Skeleton className="h-3.5 w-4/5" />
+        <Skeleton className="h-3 w-2/5" />
+        <Skeleton className="h-4 w-3/5" />
+      </div>
+      <Skeleton className="size-8 rounded-full" />
+    </div>
+  );
+}
+
 // ─── Inner content (remounted fresh on each open via key) ─────────────────────
 function ModalContent({
   defaultType,
@@ -181,6 +201,7 @@ function ModalContent({
   // Search mode state
   const [tab, setTab] = useState<TabType>(defaultType === "manga" ? "MANGA" : "ANIME");
   const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
   const [results, setResults] = useState<AniListSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -217,7 +238,7 @@ function ModalContent({
     }
   }, [prefillAnilistId]);
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestIdRef = useRef(0);
 
   // Auto-focus input via ref callback — no useEffect needed
   const inputRef = useCallback((node: HTMLInputElement | null) => {
@@ -233,9 +254,12 @@ function ModalContent({
       setSearchError(null);
       return;
     }
+    const requestId = ++requestIdRef.current;
     setSearching(true);
     setSearchError(null);
+    setResults([]);
     const res = await searchAniList(term, type, 12);
+    if (requestId !== requestIdRef.current) return;
     setSearching(false);
     if (res.success && res.data) {
       setResults(res.data);
@@ -245,25 +269,38 @@ function ModalContent({
     }
   }, []);
 
-  const handleQueryChange = (value: string) => {
-    setQuery(value);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => runSearch(value, tab), 350);
+  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = query.trim();
+    if (trimmed.length < 2 || searching) return;
+    setSubmittedQuery(trimmed);
+    void runSearch(trimmed, tab);
   };
 
   const handleTabChange = (newTab: TabType) => {
     setTab(newTab);
-    setResults([]);
-    if (query.trim().length >= 2) {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => runSearch(query, newTab), 100);
+    if (submittedQuery) {
+      void runSearch(submittedQuery, newTab);
     }
   };
 
   const handleClear = () => {
     setQuery("");
+    setSubmittedQuery("");
     setResults([]);
     setSearchError(null);
+    requestIdRef.current++;
+    setSearching(false);
+  };
+
+  const handleDirectStatusChange = (nextStatus: MediaStatus) => {
+    const total = existingItem?.total ?? prefillEpisodes;
+    if (nextStatus === "completed" && total != null) {
+      setProgress(total);
+    } else if (nextStatus === "rewatching" && status !== "rewatching") {
+      setProgress(0);
+    }
+    setStatus(nextStatus);
   };
 
   // Handler for adding a search result
@@ -431,7 +468,9 @@ function ModalContent({
             <select
               id="add-status"
               value={status}
-              onChange={(e) => setStatus(e.target.value as MediaStatus)}
+              onChange={(e) =>
+                handleDirectStatusChange(e.target.value as MediaStatus)
+              }
               disabled={isSubmitting}
               className="w-full rounded-md border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
             >
@@ -563,7 +602,8 @@ function ModalContent({
 
   // ─── Render Normal Search & Add Mode ───
   const hasResults = results.length > 0;
-  const showEmpty = !searching && query.trim().length >= 2 && !hasResults && !searchError;
+  const showEmpty =
+    !searching && submittedQuery.length >= 2 && !hasResults && !searchError;
 
   return (
     <div className="flex flex-col gap-0">
@@ -596,24 +636,40 @@ function ModalContent({
       </div>
 
       {/* Search input */}
-      <div className="relative px-4 pb-3 sm:px-5">
-        <Search className="absolute left-7 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none sm:left-8" />
-        <Input
-          ref={inputRef}
-          placeholder={`Search ${tab === "ANIME" ? "anime" : "manga"} on AniList…`}
-          value={query}
-          onChange={(e) => handleQueryChange(e.target.value)}
-          className="pl-10 pr-10 rounded-xl bg-muted/50 border-muted-foreground/20 focus-visible:ring-primary/30"
-        />
-        {query && (
+      <form className="px-4 pb-3 sm:px-5" onSubmit={handleSearch}>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            ref={inputRef}
+            placeholder={`Search ${tab === "ANIME" ? "anime" : "manga"} on AniList…`}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="rounded-xl border-muted-foreground/20 bg-muted/50 pl-10 pr-20 focus-visible:ring-primary/30"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="focus-ring absolute right-10 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+              aria-label="Clear search"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
           <button
-            onClick={handleClear}
-            className="absolute right-7 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground transition-colors sm:right-8"
+            type="submit"
+            disabled={query.trim().length < 2 || searching}
+            className="focus-ring absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
+            aria-label="Search AniList"
           >
-            <X className="size-3.5" />
+            {searching ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Search className="size-4" />
+            )}
           </button>
-        )}
-      </div>
+        </div>
+      </form>
 
       {/* Results */}
       <div
@@ -621,9 +677,10 @@ function ModalContent({
         className="min-h-[220px] max-h-[min(400px,55dvh)] overflow-y-auto px-4 pb-5 sm:px-5"
       >
         {searching && (
-          <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-2">
-            <Loader2 className="size-6 animate-spin text-primary" />
-            <p className="text-sm">Searching AniList…</p>
+          <div className="flex flex-col gap-2" aria-label="Searching AniList">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <SearchResultSkeleton key={index} />
+            ))}
           </div>
         )}
 
@@ -633,7 +690,7 @@ function ModalContent({
           </div>
         )}
 
-        {!searching && !searchError && query.trim().length < 2 && (
+        {!searching && !searchError && !submittedQuery && (
           <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-2">
             <div className="flex size-12 items-center justify-center rounded-full bg-muted">
               {tab === "ANIME" ? <Tv className="size-6" /> : <BookOpen className="size-6" />}
@@ -647,7 +704,7 @@ function ModalContent({
         {showEmpty && (
           <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-2">
             <Search className="size-6 opacity-40" />
-            <p className="text-sm">No results for &ldquo;{query}&rdquo;</p>
+            <p className="text-sm">No results for &ldquo;{submittedQuery}&rdquo;</p>
           </div>
         )}
 

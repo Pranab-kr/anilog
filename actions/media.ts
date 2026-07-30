@@ -131,6 +131,15 @@ export async function enqueueAddMedia(input: CreateMediaInput): Promise<{ succes
 export async function createMedia(input: CreateMediaInput): Promise<{ success: boolean; data?: MediaItem; error?: string }> {
   try {
     const user = await getCurrentUser();
+    const status = input.status ?? "plan";
+    const total = input.total ?? null;
+    let progress = Math.max(0, input.progress ?? 0);
+
+    if (status === "completed" && total !== null) {
+      progress = total;
+    } else if (status === "rewatching") {
+      progress = 0;
+    }
 
     // Check for duplicate by anilistMediaId (if provided)
     if (input.anilistMediaId) {
@@ -165,11 +174,11 @@ export async function createMedia(input: CreateMediaInput): Promise<{ success: b
       .values({
         title: input.title,
         type: input.type,
-        status: input.status ?? "plan",
+        status,
         coverImage: input.coverImage ?? null,
-        progress: input.progress ?? 0,
+        progress,
         rewatchCount: Math.max(0, input.rewatchCount ?? 0),
-        total: input.total ?? null,
+        total,
         rating: input.rating ?? null,
         notes: input.notes ?? null,
         userId: user.id,
@@ -348,16 +357,29 @@ export async function updateMedia(input: UpdateMediaInput): Promise<{ success: b
 
     if (input.title !== undefined) updateData.title = input.title;
     if (input.type !== undefined) updateData.type = input.type;
-    if (input.status !== undefined) updateData.status = input.status;
     if (input.coverImage !== undefined) updateData.coverImage = input.coverImage;
-    if (input.progress !== undefined) updateData.progress = input.progress;
     if (input.total !== undefined) updateData.total = input.total;
     if (input.rating !== undefined) updateData.rating = input.rating;
     if (input.notes !== undefined) updateData.notes = input.notes;
 
     const nextStatus = input.status ?? (existing.status as MediaStatus);
-    const nextProgress = input.progress ?? existing.progress;
     const nextTotal = input.total === undefined ? existing.total : input.total;
+    let nextProgress = input.progress ?? existing.progress;
+
+    if (input.status === "completed" && nextTotal !== null) {
+      nextProgress = nextTotal;
+    } else if (
+      input.status === "rewatching" &&
+      existing.status !== "rewatching"
+    ) {
+      nextProgress = 0;
+    }
+
+    if (input.status !== undefined) updateData.status = nextStatus;
+    if (input.progress !== undefined || nextProgress !== existing.progress) {
+      updateData.progress = Math.max(0, nextProgress);
+    }
+
     const completesRewatch =
       existing.status === "rewatching" &&
       nextStatus === "completed" &&
@@ -424,7 +446,7 @@ export async function updateMediaProgress(
 
     // Auto-update status based on progress
     let newStatus: MediaStatus = existing.status as MediaStatus;
-    if (progress === 0) {
+    if (progress === 0 && existing.status !== "rewatching") {
       newStatus = "plan";
     } else if (existing.total && progress >= existing.total) {
       newStatus = "completed";

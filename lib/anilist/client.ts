@@ -302,10 +302,13 @@ export async function searchMedia(
           id
           title { romaji english native }
           type
+          format
           coverImage { large medium }
           episodes
           chapters
           averageScore
+          seasonYear
+          startDate { year }
         }
       }
     }`,

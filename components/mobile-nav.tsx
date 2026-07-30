@@ -72,9 +72,9 @@ export function MobileNav() {
       <nav
         aria-label="Primary navigation"
         /*
-         * `pb-[env(safe-area-inset-bottom)]` keeps the tabs clear of the iOS
-         * home indicator — the layout already sets `viewportFit: "cover"`, so
-         * without it the bar sits underneath the gesture area.
+         * The inner row owns all safe-area padding so its measured height and
+         * the page's bottom clearance stay in sync. Side insets matter in
+         * landscape, where the device cutout can otherwise crowd an edge tab.
          */
         /*
          * The upward shadow is what makes the bar read as floating over the
@@ -82,9 +82,9 @@ export function MobileNav() {
          * header uses on scroll, mirrored. A border alone leaves the bar
          * sitting in the page's own plane.
          */
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-hairline bg-app-shell/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-hairline bg-app-shell/95 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl"
       >
-        <div className="mx-auto flex max-w-lg items-stretch gap-0.5 px-2 py-1.5">
+        <div className="mx-auto flex max-w-lg items-stretch gap-0.5 px-3 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
           <Link
             href="/home"
             className={tabClass(pathname === "/home")}

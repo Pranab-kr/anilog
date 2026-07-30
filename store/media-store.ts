@@ -141,7 +141,7 @@ export const useMediaStore = create<MediaStore>((set, get) => ({
               ...m,
               progress: newProgress,
               status:
-                newProgress === 0
+                newProgress === 0 && m.status !== "rewatching"
                   ? "plan"
                   : m.total && newProgress >= m.total
                   ? "completed"
