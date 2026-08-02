@@ -6,16 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
-/**
- * The chrome both auth forms share.
- *
- * Login and signup previously carried their own copy of the Google mark, the
- * "or continue with" rule and the error alert — three near-identical blocks that
- * had already drifted apart in wording. They also each wrapped themselves in a
- * `Card`, which made sense when the form was a lone box on an empty page; inside
- * `AuthShell`'s right-hand panel that border is a box drawn inside a box, so the
- * form now sits directly on the panel.
- */
+/** The chrome both auth forms share. */
 
 export function AuthHeading({
   title,

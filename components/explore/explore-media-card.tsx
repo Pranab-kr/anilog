@@ -27,15 +27,7 @@ function formatAiringTime(seconds: number): string {
   return `${hours}h`;
 }
 
-/**
- * One button in the hover action bar.
- *
- * Uses a native `title` rather than a rendered tooltip. The previous version
- * built a positioned `<span>` tooltip per action — four extra elements on every
- * card, so the explore grid carried ~120 of them for text that is only ever
- * read one at a time. The `aria-label` is what actually matters for
- * accessibility here; `title` is the pointer-user convenience on top.
- */
+/** One button in the hover action bar. */
 function QuickAction({
   label,
   active,
@@ -197,18 +189,7 @@ export function ExploreMediaCard({
           </div>
         )}
 
-        {/*
-         * Score chip. Deliberately avoids `backdrop-blur`.
-         *
-         * It's always visible, so with ~30 cards on screen every scrolled frame
-         * had to re-snapshot and blur the backdrop behind 60+ elements.
-         * Measured on the home rails, that alone took frames from 16.7ms to
-         * ~28ms whenever the pointer sat over a card — the page scrolled at
-         * roughly half rate. An opaque scrim carries the text on its own.
-         *
-         * The star takes its colour from `--status-paused`, the theme's own
-         * amber, rather than a stock `yellow-400` that belonged to none of them.
-         */}
+        {/* Score chip. */}
         {score !== null && (
           <div className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-1.5 py-0.5 text-micro font-semibold tabular-nums text-white">
             <Star className="size-2.5 fill-status-paused text-status-paused" />
@@ -241,18 +222,7 @@ export function ExploreMediaCard({
           {userStatus ? <Pencil className="size-3.5" /> : <Plus className="size-4" />}
         </button>
 
-        {/*
-         * Hover actions.
-         *
-         * These were a vertical stack of four black circles pinned to the right
-         * edge, each with its own rendered tooltip — a column of floating dots
-         * over the artwork that read as clutter and hid a third of the cover.
-         * A single bar rising from the bottom edge, on a scrim the poster
-         * already fades into, is the same four actions in a shape that belongs
-         * to the card.
-         *
-         * `translate` and `opacity` only, so the whole reveal composites.
-         */}
+        {/* Hover actions. */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 md:block"

@@ -20,17 +20,7 @@ const HIGHLIGHTS: { title: string; body: string }[] = [
   },
 ];
 
-/**
- * Two-panel auth layout: pitch on the left, form on the right.
- *
- * The previous version centred a card on an otherwise empty page and ran a
- * full-height hairline down `left-[12%]`. That rule was positioned against the
- * viewport while the brand lock-up sat in an absolutely-positioned header at the
- * same height, so at most widths it struck straight through the "AniLog"
- * wordmark. Here the rule *is* the divider between the two panels and the
- * wordmark lives inside the left one, so they cannot collide at any width — and
- * below `lg` there is no divider to collide with.
- */
+/** Two-panel auth layout: pitch on the left, form on the right. */
 export function AuthShell({ children }: { children: React.ReactNode }) {
   const shouldReduceMotion = useReducedMotion();
 

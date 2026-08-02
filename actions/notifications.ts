@@ -33,12 +33,7 @@ async function getAccessToken(): Promise<string | null> {
   return row?.accessToken ?? null;
 }
 
-/**
- * Fetch the notification feed.
- *
- * `markRead` is passed through to AniList's `resetNotificationCount`, which is
- * how the unread badge is cleared — there is no separate mutation.
- */
+/** Fetch the notification feed. */
 export async function getAniListNotifications(
   markRead = false,
 ): Promise<{ success: boolean; data?: NotificationFeed; error?: string }> {

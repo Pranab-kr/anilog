@@ -1,21 +1,6 @@
 import type { Transition } from "motion/react";
 
-/**
- * The app's motion vocabulary.
- *
- * Every animated component used to pick its own spring: `380/24` on the brand
- * mark, `400/30` on the explore card, `420/30` on the media card, `440/34` on
- * the explore nav, `460/34` on the header and mobile nav, `360/30` on the
- * explore grid. Individually all reasonable; together they mean two adjacent
- * elements answer the same gesture at visibly different rates, which is the
- * kind of thing you feel as "unfinished" long before you can name it.
- *
- * Four springs, three curves, four durations — chosen by what the motion is
- * *for*, not by how it should look. The CSS side of the same vocabulary lives
- * in `globals.css` (`--ease-out-soft`, `--ease-out-snap`, `--ease-in-out-soft`)
- * and is tuned to match, so a CSS hover and a Motion hover on the same card
- * settle together.
- */
+/** The app's motion vocabulary. */
 
 /** Hover lifts, card entrances, anything that should feel weighted. */
 export const SPRING_GENTLE: Transition = {
@@ -25,12 +10,7 @@ export const SPRING_GENTLE: Transition = {
   mass: 0.9,
 };
 
-/**
- * Shared layout markers — the pill that slides between nav items, the active
- * indicator in the mobile bar. Stiffer and heavily damped: it must arrive
- * before the eye follows it, and it must not overshoot, because an indicator
- * that bounces past its target reads as a bug.
- */
+/** Shared layout markers   the pill that slides between nav items, the active indicator in the mobile bar. */
 export const SPRING_MARKER: Transition = {
   type: "spring",
   stiffness: 420,
@@ -53,11 +33,7 @@ export const SPRING_COUNTER: Transition = {
   mass: 0.6,
 };
 
-/**
- * Cubic-béziers as Motion tuples. `soft` decelerates for entrances; `snap` is
- * the same shape pulled tighter, for state changes that should read as instant
- * without being abrupt; `inOut` is for anything that leaves and returns.
- */
+/** Cubic-béziers as Motion tuples. */
 export const EASE_SOFT = [0.22, 1, 0.36, 1] as [number, number, number, number];
 export const EASE_SNAP = [0.16, 1, 0.3, 1] as [number, number, number, number];
 export const EASE_IN_OUT = [0.65, 0, 0.35, 1] as [
@@ -78,14 +54,7 @@ export const DURATION = {
   page: 0.5,
 } as const;
 
-/**
- * The standard "rise into place" entrance, honouring reduced-motion.
- *
- * Spread onto a `motion` element: `<motion.div {...rise(reduce)}>`. Passing a
- * delay staggers a group — but stagger the *sections* of a view, not the items
- * in a list, or a long list finishes arriving noticeably after the user has
- * started reading it.
- */
+/** The standard "rise into place" entrance, honouring reduced-motion. */
 export function rise(shouldReduceMotion: boolean | null, delay = 0) {
   return {
     initial: shouldReduceMotion ? false : { opacity: 0, y: 12 },
@@ -98,11 +67,7 @@ export function rise(shouldReduceMotion: boolean | null, delay = 0) {
   } as const;
 }
 
-/**
- * Card hover/press. Returns `undefined` under reduced motion rather than a
- * zeroed transform, so Motion skips the work entirely instead of animating to
- * the same place.
- */
+/** Card hover/press. */
 export function cardInteraction(shouldReduceMotion: boolean | null) {
   return {
     whileHover: shouldReduceMotion ? undefined : { y: -3 },

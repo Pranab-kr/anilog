@@ -1,15 +1,7 @@
 import "server-only";
 import { anilistFetch } from "./client";
 
-/**
- * AniList notifications.
- *
- * `Page.notifications` returns a union — each member has its own fields, so the
- * query uses inline fragments and we flatten the result into one shape.
- *
- * Marking as read is not a mutation: re-querying with
- * `resetNotificationCount: true` is how AniList clears the unread badge.
- */
+/** AniList notifications. */
 
 export type AniListNotificationKind =
   | "AIRING"
@@ -119,11 +111,7 @@ function kindOf(typename: string): AniListNotificationKind {
   }
 }
 
-/**
- * AiringNotification carries `contexts` as sentence fragments meant to be
- * joined around the episode number and title, e.g.
- * ["Episode ", " of ", " aired."] → "Episode 5 of Frieren aired."
- */
+/** AiringNotification carries contexts as sentence fragments meant to be joined around the episode number and title, e.g. */
 function airingText(raw: RawNotification): string {
   const title = mediaTitle(raw.media);
   const parts = raw.contexts ?? [];

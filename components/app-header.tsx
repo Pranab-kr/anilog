@@ -13,16 +13,7 @@ interface AppHeaderProps {
   title?: string;
 }
 
-/**
- * Reports whether the page has scrolled past the very top.
- *
- * An `IntersectionObserver` on a zero-cost sentinel rather than a scroll
- * listener: the browser tells us once when the state flips instead of us asking
- * on every frame, and it stays correct under Lenis — which animates the real
- * window scroll, so the sentinel crosses the viewport edge exactly as it would
- * natively. That matters because Lenis is disabled under `prefers-reduced-
- * motion`, and a Lenis-subscription version of this would go dead there.
- */
+/** Reports whether the page has scrolled past the very top. */
 function useScrolledPast() {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -47,24 +38,13 @@ export function AppHeader({ userName, title }: AppHeaderProps) {
 
   return (
     <>
-      {/*
-       * The sentinel. `-mb-px` cancels its own height, so it measures the top
-       * of the scroll container without occupying any of it.
-       */}
+      {/* The sentinel. */}
       <div ref={sentinelRef} aria-hidden="true" className="h-px w-full -mb-px" />
 
       <header
         className={cn(
           "sticky top-0 z-50 w-full border-b bg-app-shell/80 backdrop-blur-xl",
-          /*
-           * The chrome is earned, not permanent.
-           *
-           * At rest the header is part of the page — no rule, no shadow, just
-           * the same surface continuing upward. The hairline and the shadow
-           * under it appear only once content is actually passing beneath, at
-           * which point they're doing a job: separating two things that overlap.
-           * A border that's always drawn is a border that means nothing.
-           */
+          /* The chrome is earned, not permanent. */
           "transition-[border-color,box-shadow] duration-200 ease-[var(--ease-out-soft)]",
           scrolled
             ? "border-hairline shadow-[0_6px_20px_-16px_rgb(0_0_0/0.6)]"

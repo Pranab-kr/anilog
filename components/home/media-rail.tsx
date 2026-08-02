@@ -14,11 +14,7 @@ interface MediaRailProps {
   eyebrow?: string;
   /** Detail on the title's baseline — a season, a window, a count. */
   meta?: string;
-  /**
-   * Explore URL the header's see-all links to. A plain href rather than a
-   * callback so server components can render this rail directly (a closure
-   * can't cross the server/client boundary).
-   */
+  /** Explore URL the header's see-all links to. */
   seeAllHref?: string;
 }
 

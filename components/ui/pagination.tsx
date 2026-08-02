@@ -49,12 +49,7 @@ function PaginationLink({
 }: PaginationLinkProps) {
   return (
     <Button
-      /*
-       * The current page is filled, not outlined. `outline` against `ghost`
-       * differed by a hairline border alone, so on a strip of seven numbers
-       * you had to look for which one had an edge — the one piece of state
-       * pagination exists to communicate was the quietest thing in it.
-       */
+      /* The current page is filled, not outlined. */
       variant={isActive ? "default" : "ghost"}
       size={size}
       className={cn(className)}

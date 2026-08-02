@@ -15,71 +15,29 @@ import { DURATION, EASE_SOFT } from "@/lib/motion";
 import { statusDisplayMap } from "@/store/media-store";
 import { cn } from "@/lib/utils";
 
-/**
- * Dwell per title, in one place.
- *
- * The `setTimeout` below and the CSS bar that fills under the active pip both
- * read from this, so they can't be changed out of step.
- */
+/** Dwell per title, in one place. */
 const ADVANCE_MS = 7000;
 
 function titleOf(item: ExploreMediaItem) {
   return item.title.english ?? item.title.romaji ?? "Untitled";
 }
 
-/**
- * The one thing on the home page that isn't a poster in a row.
- *
- * `/home` opened with eight horizontally-scrolling rails of identically-sized
- * covers. That's a good way to browse and a bad way to *arrive* — there was no
- * entry point, nothing establishing what the page was about before you started
- * scanning. This gives the page a first beat: one title, large, with the
- * details you'd actually want before deciding.
- *
- * It cycles the trending list rather than pinning the top entry. A hero showing
- * the same show every visit stops being looked at after the second visit; the
- * whole value of the slot is that it's where new things surface.
- *
- * The banner is decoration, so it never blocks the content: if AniList has no
- * `bannerImage` for a pick, the cover is blown up and blurred behind instead,
- * and the layout is identical either way.
- */
+/** The one thing on the home page that isn't a poster in a row. */
 export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
   const shouldReduceMotion = useReducedMotion();
   const { statuses, isLoading: statusesLoading } = useUserMediaStatuses();
   const [index, setIndex] = useState(0);
   const [interacting, setInteracting] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  /*
-   * Bumped whenever the carousel resumes, purely so the countdown and the bar
-   * restart as one — see `release` below.
-   */
+  /* Bumped whenever the carousel resumes, purely so the countdown and the bar restart as one   see release below. */
   const [cycle, setCycle] = useState(0);
 
   const count = items.length;
 
-  /*
-   * Rotation stops while the dialog is open. Without it the hero would advance
-   * underneath an open "Add to list", so the form would describe one show while
-   * the panel behind it showed another — and the submit would apply to
-   * whichever title the modal captured first. This is the one that matters.
-   */
+  /* Rotation stops while the dialog is open. */
   const paused = interacting || addOpen;
 
-  /*
-   * The carousel's clock.
-   *
-   * This was previously driven by `animationend` on the CSS bar that fills
-   * under the active pip — one clock, elegantly self-synchronising, and wrong.
-   * It made a decorative animation load-bearing for a functional behaviour, so
-   * anything that suppressed the animation silently killed the rotation with no
-   * fallback: `prefers-reduced-motion` (which sets `animation: none`), a
-   * dropped stylesheet, a browser that throttles animations on an offscreen
-   * element. The failure mode was a hero that just sat there.
-   *
-   * A timer is the thing that must not fail; the bar is now only a readout of
-   * it. Both restart together on `[index, cycle]`, so they can't drift.
-   */
+  /* The carousel's clock. */
   useEffect(() => {
     if (paused || count < 2) return;
     const id = setTimeout(() => {
@@ -88,20 +46,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
     return () => clearTimeout(id);
   }, [index, cycle, paused, count]);
 
-  /*
-   * Releasing a pause restarts the cycle rather than continuing it.
-   *
-   * The alternative — letting the frozen bar pick up where it left off while
-   * the timer starts a fresh interval — drifts by however long the pause was,
-   * and ends with a bar sitting full for seconds before anything happens.
-   * Restarting both is a beat less efficient and always honest.
-   *
-   * Done here in the handlers rather than in an effect watching `paused`:
-   * deriving it from the transition would mean a setState inside an effect, and
-   * a resume is an event, not a synchronisation. Bumping while some other hold
-   * is still active is harmless — the timer effect above stays parked until
-   * every hold clears, and the bar is frozen at zero in the meantime.
-   */
+  /* Releasing a pause restarts the cycle rather than continuing it. */
   const release = () => {
     setInteracting(false);
     setCycle((c) => c + 1);
@@ -124,37 +69,13 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
     item.seasonYear ? String(item.seasonYear) : null,
   ].filter(Boolean) as string[];
 
-  /*
-   * Hover-pause is scoped to the interactive clusters — the actions row and the
-   * pips — rather than put on the whole section.
-   *
-   * A hero is a 1280×320 target sitting at the top of the page, so a cursor
-   * left anywhere over it while reading or scrolling would hold the carousel
-   * still indefinitely, which is indistinguishable from it being broken.
-   * Pausing where the user is actually aiming keeps the protection that matters
-   * (nothing moves out from under a click) without that.
-   *
-   * The actions row remounts on every slide, which would normally risk
-   * `interacting` sticking true — a React unmount fires no `mouseleave`. It
-   * can't here: the row only remounts while unpaused, and it can only be
-   * unpaused when the pointer is off it.
-   */
+  /* Hover-pause is scoped to the interactive clusters   the actions row and the pips   rather than put on the whole sec. */
   const hoverPause = {
     onMouseEnter: () => setInteracting(true),
     onMouseLeave: release,
   };
 
-  /*
-   * Only three backdrops are mounted at a time.
-   *
-   * They have to be mounted *before* they're shown — an image that starts
-   * downloading at the moment it's needed fades in from an empty box — but at
-   * ten slides, mounting all of them means ten wide banners on first paint.
-   * Previous/current/next keeps every automatic advance pre-warmed for the cost
-   * of two extra images. Jumping to a distant slide from the pips can still
-   * catch an unloaded one; that's a deliberate act with a visible control, not
-   * something that happens to you while reading.
-   */
+  /* Only three backdrops are mounted at a time. */
   const isMounted = (i: number) =>
     i === index || i === (index + 1) % count || i === (index - 1 + count) % count;
 
@@ -167,28 +88,11 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
           duration: shouldReduceMotion ? 0 : DURATION.page,
           ease: EASE_SOFT,
         }}
-        /*
-         * A static `aria-label`, not `aria-labelledby` pointing at the title.
-         *
-         * Two reasons. The panels overlap during a cross-fade, so an `id` on
-         * the heading would be duplicated in the DOM for the length of every
-         * transition — and a landmark whose accessible name changes every seven
-         * seconds is a worse way to find this region than one that's always
-         * called the same thing.
-         */
+        /* A static aria-label, not aria-labelledby pointing at the title. */
         aria-label="Trending spotlight"
         aria-roledescription="carousel"
         onFocusCapture={(event) => {
-          /*
-           * Keyboard focus pauses; a mouse click doesn't.
-           *
-           * Pausing on any focus meant clicking a pip left it focused, and the
-           * carousel stayed frozen until you happened to click elsewhere on the
-           * page — the user pressing a control to change the slide was the
-           * thing that stopped it changing. `:focus-visible` is exactly the
-           * "is the keyboard driving this" signal, and browsers don't apply it
-           * to a mouse-clicked button.
-           */
+          /* Keyboard focus pauses; a mouse click doesn't. */
           const target = event.target as HTMLElement | null;
           if (target?.matches?.(":focus-visible")) setInteracting(true);
         }}
@@ -229,13 +133,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                   priority={i === 0}
                   sizes="(max-width: 1280px) 100vw, 1280px"
                   unoptimized
-                  /*
-                   * `scale-110` with a blur when we're falling back to the
-                   * cover: a 2:3 poster stretched across a 16:5 box would
-                   * otherwise show its own edges. Blurring past the frame hides
-                   * them and turns the artwork into colour rather than a
-                   * stretched image.
-                   */
+                  /* scale-110 with a blur when we're falling back to the cover: a 2:3 poster stretched across a 16:5 box would otherwis. */
                   className={
                     entry.bannerImage
                       ? "object-cover object-center"
@@ -247,18 +145,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
           })}
         </div>
 
-        {/*
-         * Two scrims, not one, and static — they sit above the cross-fading
-         * images rather than inside each one. Fading a scrim in against another
-         * fading out doesn't sum to a constant, so the panel would dip darker
-         * halfway through every transition.
-         *
-         * The vertical one seats the panel on the page; the horizontal one
-         * clears a legible field on the left for the text, whatever the artwork
-         * happens to be doing there. Both are built from `--background`, so the
-         * fade lands on the current theme's page colour rather than on a
-         * hardcoded black that would band on the light theme.
-         */}
+        {/* Two scrims, not one, and static   they sit above the cross-fading images rather than inside each one. */}
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/75 to-background/25"
@@ -268,12 +155,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
           className="absolute inset-0 -z-10 bg-gradient-to-r from-background via-background/70 to-transparent"
         />
 
-        {/*
-         * `grid` with every slide in the same cell, so the outgoing and
-         * incoming panels overlap instead of one collapsing the box before the
-         * other arrives. `popLayout` takes the exiting one out of flow so it
-         * can't stretch the grid to the height of two panels mid-transition.
-         */}
+        {/* grid with every slide in the same cell, so the outgoing and incoming panels overlap instead of one collapsing the b. */}
         <div className="relative grid min-h-[17rem] items-end sm:min-h-[20rem]">
           <AnimatePresence initial={false} mode="popLayout">
             <motion.div
@@ -340,10 +222,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                       {genre}
                     </span>
                   ))}
-                  {/*
-                   * Rendered only once the statuses have actually loaded, so
-                   * this appears rather than swapping in from a wrong value.
-                   */}
+                  {/* Rendered only once the statuses have actually loaded, so this appears rather than swapping in from a wrong value. */}
                   {!statusesLoading && userStatus && (
                     <Badge variant="status" data-status={userStatus}>
                       In library · {statusDisplayMap[userStatus]}
@@ -355,21 +234,12 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                   {...hoverPause}
                   className="mt-6 flex flex-wrap items-center gap-2.5"
                 >
-                  {/*
-                   * One dialog serves both states — `AddMediaModal` looks the
-                   * entry up by `prefillAnilistId` and switches itself to edit
-                   * mode — so this only has to say which one you're about to
-                   * get. Offering "Add to list" for something already tracked
-                   * was the misleading part, not the destination.
-                   */}
+                  {/* One dialog serves both states   AddMediaModal looks the entry up by prefillAnilistId and switches itself to edit mo. */}
                   <Button size="lg" onClick={() => setAddOpen(true)}>
                     {inLibrary ? <Pencil /> : <Plus />}
                     {inLibrary ? "Edit entry" : "Add to list"}
                   </Button>
-                  {/* `buttonVariants` on a `Link` rather than `<Button render>`:
-                      Base UI's Button renders a native `<button>` unless told
-                      otherwise, and this is a navigation, not an action. Same
-                      pattern as the header. */}
+                  {/* buttonVariants on a Link rather than <Button render>: Base UI's Button renders a native <button> unless told otherw. */}
                   <Link
                     href="/explore?section=anime-popular"
                     className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
@@ -383,11 +253,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
           </AnimatePresence>
         </div>
 
-        {/*
-         * Indicators. Outside the `AnimatePresence` so the strip itself doesn't
-         * remount on every slide — only the active fill does, which is what
-         * restarts the readout.
-         */}
+        {/* Indicators. */}
         {count > 1 && (
           <div
             {...hoverPause}
@@ -415,11 +281,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                 >
                   {i === index && (
                     <span
-                      /*
-                       * Keyed on the cycle as well as the slide, so a resume
-                       * restarts the fill from empty in step with the timer
-                       * that was also just restarted.
-                       */
+                      /* Keyed on the cycle as well as the slide, so a resume restarts the fill from empty in step with the timer that was a. */
                       key={`${index}-${cycle}`}
                       data-paused={paused}
                       style={{ animationDuration: `${ADVANCE_MS}ms` }}
@@ -435,12 +297,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
 
       <AddMediaModal
         open={addOpen}
-        /*
-         * Closing the dialog resumes, so it takes the same restart path as a
-         * mouse leaving the controls — otherwise the bar would still be frozen
-         * wherever it stopped when the dialog opened while a fresh timer ran
-         * behind it.
-         */
+        /* Closing the dialog resumes, so it takes the same restart path as a mouse leaving the controls   otherwise the bar w. */
         onOpenChange={(open) => {
           setAddOpen(open);
           if (!open) setCycle((c) => c + 1);

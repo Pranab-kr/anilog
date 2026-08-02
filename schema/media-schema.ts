@@ -17,10 +17,7 @@ import { user } from "./auth-schema";
    ENUMS
 =========================== */
 
-// Media type
-// NOTE: manhwa was merged into manga (manhwa is just manga of Korean origin on
-// AniList too). The old "manhwa" value is removed from both the TS type and the
-// Postgres enum; migration 0003 converts existing rows + recreates the enum.
+// Media type // NOTE: manhwa was merged into manga (manhwa is just manga of Korean origin on // AniList too).
 export const mediaTypeEnum = pgEnum("media_type", ["anime", "manga"]);
 
 // Watch / Read status
@@ -105,8 +102,6 @@ export const media = pgTable("media", {
 }, (table) => [
   index("media_userId_idx").on(table.userId),
   // One local entry per AniList media per user (prevents duplicate imports/sync).
-  // Postgres treats NULLs as distinct in unique indexes, so rows without an
-  // anilistMediaId are not constrained.
   uniqueIndex("media_userId_anilistMediaId_idx").on(
     table.userId,
     table.anilistMediaId,
@@ -156,9 +151,7 @@ export const anilistImportJob = pgTable(
 /* ===========================
    ANILIST ACCOUNT TABLE
 =========================== */
-// Stores the per-user AniList OAuth connection. AniList tokens are long-lived
-// JWTs (no refresh token, no profile/email), so this is a linked account rather
-// than a login method. One row per app user.
+// Stores the per-user AniList OAuth connection.
 export const anilistAccount = pgTable(
   "anilist_account",
   {

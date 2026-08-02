@@ -165,9 +165,7 @@ export function HeaderActions() {
 		};
 	}, [focusPageSearch, navigateToList, pathname, router]);
 
-	// Destination tabs live in the header from `sm` up only — on phones they
-	// move to `MobileNav`'s bottom bar, so this ramp no longer has to squeeze
-	// five items into a 320px row.
+	// Destination tabs live in the header from sm up only   on phones they // move to MobileNav's bottom bar, so this...
 	const navItemClass = (active: boolean) =>
 		cn(
 			buttonVariants({ variant: "ghost" }),
@@ -175,16 +173,7 @@ export function HeaderActions() {
 			active && "text-foreground",
 		);
 
-	/*
-	 * `bg-foreground/[0.06]` with a hairline, not `bg-muted`.
-	 *
-	 * Most of the themes set `--muted` equal to `--card`, and the header paints
-	 * `--app-shell` (which follows `--background`) — so the active pill was a
-	 * different amount of visible on every theme, and on a few it was a solid
-	 * block that fought the label sitting on it. An alpha on the foreground is
-	 * the same weight everywhere, and the ring gives the pill an edge so it
-	 * reads as a raised token rather than a smudge.
-	 */
+	/* bg-foreground/[0.06] with a hairline, not bg-muted. */
 	const activeNavMarker = (
 		<motion.span
 			layoutId="primary-navigation-active"
@@ -196,12 +185,7 @@ export function HeaderActions() {
 	return (
 		<>
 			<div className="flex min-w-0 items-center gap-0.5">
-				{/*
-				 * Unmounted below `sm`, not CSS-hidden: `MobileNav` carries these
-				 * same five destinations there, and a hidden nav still contributes
-				 * a duplicate "Primary navigation" landmark and five duplicate tab
-				 * stops to the accessibility tree.
-				 */}
+				{/* Unmounted below sm, not CSS-hidden: MobileNav carries these same five destinations there, and a hidden nav still co. */}
 				{isMobile === false && (
 					<nav
 						className="flex items-center gap-0.5"

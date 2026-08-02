@@ -25,13 +25,7 @@ interface SeasonIcon {
   color: string;
 }
 
-/*
- * Season tints come from the theme's status hues rather than stock Tailwind
- * (`text-blue-400`, `text-pink-400`, `text-yellow-400`, `text-orange-400`).
- * The four are still visibly distinct from one another — that's all this needs
- * to do — but on gruvbox they're now gruvbox colours instead of four imports
- * from a palette the rest of the screen doesn't use.
- */
+/* Season tints come from the theme's status hues rather than stock Tailwind (text-blue-400, text-pink-400, text-yello. */
 const SEASON_ICONS: SeasonIcon[] = [
   { icon: <Snowflake className="size-5" />, label: "Winter", value: "WINTER", color: "text-status-watching" },
   { icon: <Flower2 className="size-5" />, label: "Spring", value: "SPRING", color: "text-status-rewatching" },

@@ -11,17 +11,7 @@ function Card({
     <div
       data-slot="card"
       data-size={size}
-      /*
-       * `shadow-rest` replaces the flat `ring-1 ring-foreground/10`. The ring
-       * drew an edge but no depth, so every card sat in exactly the same plane
-       * as the page — and the ramp's hairline is part of the shadow now, so
-       * there's nothing to double up on.
-       *
-       * `rounded-xl` (14px) rather than `lg` (10px): at 10px on a surface this
-       * size the corner reads as a rounded rectangle, at 14px it reads as a
-       * softened panel. Consumers that nest media to the card edge get the
-       * matching radius from the `*:[img:...]` rules below.
-       */
+      /* shadow-rest replaces the flat ring-1 ring-foreground/10. */
       className={cn("group/card relative flex flex-col gap-4 overflow-hidden rounded-xl bg-card py-4 text-xs/relaxed text-card-foreground shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl", className)}
       {...props}
     />

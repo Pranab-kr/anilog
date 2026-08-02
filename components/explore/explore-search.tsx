@@ -102,10 +102,7 @@ export function ExploreSearch() {
           placeholder="Anime, Manga, and More…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          /* The one field on the page that is the page — sized above the
-             shared `Input` default and left at the theme's own input surface
-             rather than `bg-muted/60`, which most themes define as the card
-             colour and so blended into whatever it sat on. */
+          /* The one field on the page that is the page   sized above the shared Input default and left at the theme's own input. */
           className="h-12 rounded-xl pl-10 pr-20 text-body sm:h-12"
         />
         <AnimatePresence initial={false}>

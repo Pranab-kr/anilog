@@ -145,14 +145,7 @@ export function ExploreHub() {
             transition={SPRING_MARKER}
           />
         )}
-        {/*
-         * A 2px bar on the leading edge, not just a tint.
-         *
-         * With fifteen entries in this rail the selected one has to be findable
-         * from the edge of the list rather than by reading it — the tinted pill
-         * alone put the only signal behind the label, where it competes with
-         * fourteen others of the same shape.
-         */}
+        {/* A 2px bar on the leading edge, not just a tint. */}
         {isActive && (
           <motion.span
             layoutId="explore-navigation-bar"
@@ -190,11 +183,7 @@ export function ExploreHub() {
           className="focus-ring group flex items-center justify-between gap-2 rounded-xl bg-card px-3 py-3 text-left text-body font-medium shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] active:shadow-none"
         >
           <span className="flex min-w-0 items-center gap-2.5">
-            {/*
-             * The icon gets its own tinted tile. Fifteen unadorned glyphs down
-             * a two-column grid read as a settings list; giving each one a
-             * surface makes the grid scannable by shape and colour first.
-             */}
+            {/* The icon gets its own tinted tile. */}
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15 [&_svg]:size-4">
               {section.icon}
             </span>
@@ -286,17 +275,7 @@ export function ExploreHub() {
   const animeSections = NAV_SECTIONS.filter((s) => s.group === "anime");
   const mangaSections = NAV_SECTIONS.filter((s) => s.group === "manga");
 
-  /*
-   * One content tree, not one per breakpoint.
-   *
-   * The mobile and desktop branches used to each render their own
-   * `renderContent(...)`, and CSS-hiding one does not stop React from mounting
-   * it — so every section ran its effects and fetched its page twice on every
-   * visit, doubling AniList traffic and the work the client does. Which section
-   * to show still differs by breakpoint (mobile has a null "hub grid" state
-   * that desktop doesn't), so that choice stays in CSS; only the mount is
-   * shared.
-   */
+  /* One content tree, not one per breakpoint. */
   const contentSection = active ?? desktopActive;
 
   return (

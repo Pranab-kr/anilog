@@ -2,36 +2,16 @@
 
 import { anilistFetch } from "@/lib/anilist/client";
 
-/* ================================================================
-   CACHE TTLs
-
-   AniList allows ~90 req/min (currently degraded to ~30), and these are
-   public reads shared by every user, so caching them at the data layer cuts
-   both latency and rate-limit pressure.
-   ================================================================ */
+/* CACHE TTLs AniList allows ~90 req/min (currently degraded to ~30), and these are public reads shared by every user,. */
 
 /** Charts, seasonal lists, trending — reorder slowly. */
 const CATALOG_TTL = 60 * 60;
 /** Airing times — should stay fresh enough for a countdown. */
 const SCHEDULE_TTL = 15 * 60;
-/**
- * Search. Short, because a title's metadata can change and results should feel
- * live — but non-zero, because search is the single hottest uncached path and
- * AniList's limit is ~30 req/min shared by every user. Popular terms and the
- * repeated requests a debounced input still emits collapse onto one upstream
- * call within the window.
- */
+/** Search. */
 const SEARCH_TTL = 5 * 60;
 
-/**
- * Snap a unix timestamp down to a fixed grid.
- *
- * Time-windowed queries take `now` as a GraphQL variable, and the variables are
- * part of the cache key — so a raw `Date.now()` produces a brand-new key on
- * every single request. That is a 0% hit rate *and* a slow leak of one dead key
- * per request until it expires. Bucketing makes the key stable for the length
- * of the bucket, which is what makes the TTL mean anything at all.
- */
+/** Snap a unix timestamp down to a fixed grid. */
 function bucketedNow(bucketSeconds: number): number {
   const now = Math.floor(Date.now() / 1000);
   return Math.floor(now / bucketSeconds) * bucketSeconds;
@@ -346,10 +326,7 @@ export async function getRecentlyAdded(
   }
 }
 
-/**
- * Anime airing within the next `hours`, soonest first.
- * Sorted by AniList so the rail leads with whatever airs next.
- */
+/** Anime airing within the next hours, soonest first. */
 export async function getAiringSoon(
   hours = 48,
   perPage = 20,
@@ -392,10 +369,7 @@ export async function getAiringSoon(
   }
 }
 
-/**
- * Weekly airing schedule — paginates all pages so we get the full week.
- * AniList caps perPage at 50, so a 200+ item week needs multiple fetches.
- */
+/** Weekly airing schedule   paginates all pages so we get the full week. */
 export async function getAiringSchedule(
   weekStart: number,
   weekEnd: number,
@@ -441,11 +415,7 @@ export async function getAiringSchedule(
   }
 }
 
-/**
- * Full-text search.
- * Uses two separate queries — WITH type and WITHOUT type — to avoid GraphQL
- * treating `type: null` differently from a fully-omitted type argument.
- */
+/** Full-text search. */
 export async function exploreSearch(
   term: string,
   type?: "ANIME" | "MANGA",

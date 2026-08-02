@@ -10,16 +10,7 @@ import type {
   AniListViewer,
 } from "./types";
 
-/**
- * Minimal AniList GraphQL client.
- *
- * - Single endpoint: https://graphql.anilist.co
- * - Authenticated by attaching `Authorization: Bearer <token>` for the user's
- *   connected access token (unauthenticated requests work for public reads).
- * - Rate limit handling: AniList normally allows 90 req/min (currently degraded
- *   to ~30/min). On 429 we back off with exponential delay and retry a few
- *   times before giving up.
- */
+/** Minimal AniList GraphQL client. */
 
 const ANILIST_ENDPOINT = "https://graphql.anilist.co";
 const MAX_RETRIES = 4;
@@ -41,11 +32,7 @@ interface GraphQLResponse<T> {
 }
 
 export interface AniListFetchOptions {
-  /**
-   * Seconds to cache this response, at both the Redis and Next.js data-cache
-   * layers. Only safe for public, non-user-specific reads — omit for anything
-   * sent with an access token.
-   */
+  /** Seconds to cache this response, at both the Redis and Next.js data-cache layers. */
   revalidate?: number;
 }
 
@@ -69,10 +56,7 @@ export async function anilistFetch<T>(
     ? { next: { revalidate: options.revalidate } }
     : { cache: "no-store" as const };
 
-  // Redis tier — same eligibility rule as the Next.js data cache above, so
-  // authenticated reads, mutations, and search (no `revalidate`) all bypass it.
-  // Unlike Next's cache this is shared across instances and survives redeploys,
-  // so it's checked first and Next's cache becomes the fallback.
+  // Redis tier   same eligibility rule as the Next.js data cache above, so // authenticated reads, mutations, and se...
   const cacheKey =
     cacheable && isCacheEnabled
       ? `anilist:q${hashKey(query + JSON.stringify(variables))}`
@@ -86,9 +70,7 @@ export async function anilistFetch<T>(
   const data = await anilistFetchUncached<T>(query, variables, headers, cacheOption);
 
   if (cacheKey && options.revalidate !== undefined) {
-    // Awaited, not fire-and-forget: on serverless the instance can be frozen
-    // the moment the response is returned, which would drop a dangling write.
-    // cacheSet swallows its own errors, so this can't fail the request.
+    // Awaited, not fire-and-forget: on serverless the instance can be frozen // the moment the response is returned, w...
     await cacheSet(cacheKey, data, options.revalidate);
   }
 
@@ -173,10 +155,7 @@ async function anilistFetchUncached<T>(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/* ============================================================
-   QUERIES & MUTATIONS
-   Keep selections narrow — only what the app uses.
-   ============================================================ */
+/* QUERIES & MUTATIONS Keep selections narrow   only what the app uses. */
 
 const MEDIA_FRAGMENT = `
   id

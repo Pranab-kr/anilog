@@ -3,15 +3,7 @@
 import type { AniListListEntry, AniListMediaType, AniListStatus } from "./types";
 import type { MediaStatus, MediaType } from "@/actions/media";
 
-/**
- * Mapping between AniList and the local media model.
- *
- * AniList statuses: CURRENT, PLANNING, COMPLETED, DROPPED, PAUSED, REPEATING
- * Local statuses: watching, completed, plan
- *
- * Repeat counts are stored separately while REPEATING maps to the local
- * rewatching status. PAUSED and DROPPED round-trip directly.
- */
+/** Mapping between AniList and the local media model. */
 
 const TO_LOCAL: Record<string, MediaStatus> = {
   CURRENT: "watching",

@@ -1,6 +1,4 @@
 // Shared AniList GraphQL types.
-// These intentionally capture only the fields the app uses — AniList's schema
-// is huge, so we keep narrow selections.
 
 /** AniList MediaList status values. */
 export type AniListStatus =

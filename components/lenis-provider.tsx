@@ -7,17 +7,7 @@ const LenisContext = createContext<Lenis | null>(null);
 
 export const useLenis = () => useContext(LenisContext);
 
-/**
- * Smooth vertical scrolling.
- *
- * Held in state rather than a ref so consumers actually re-render once the
- * instance exists — a ref would leave `useLenis()` returning null forever,
- * since assigning to `ref.current` doesn't trigger a render.
- *
- * Disabled entirely under `prefers-reduced-motion`: hijacking the scroll and
- * animating it is exactly what that setting asks us not to do, and smooth
- * scrolling is a known motion-sickness trigger.
- */
+/** Smooth vertical scrolling. */
 export function LenisProvider({ children }: { children: React.ReactNode }) {
   const [lenis, setLenis] = useState<Lenis | null>(null);
 

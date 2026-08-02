@@ -10,14 +10,7 @@ interface YearStripProps {
   onChange: (year: number) => void;
 }
 
-/**
- * Horizontal year picker.
- *
- * The strip hides its scrollbar, so on a pointer device there is nothing to
- * drag and a vertical wheel does not scroll a horizontal container — the list
- * would be unreachable past the first screenful. Chevrons and wheel-mapping
- * restore that reach without bringing the scrollbar back.
- */
+/** Horizontal year picker. */
 export function YearStrip({ years, value, onChange }: YearStripProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const activeRef = useRef<HTMLButtonElement | null>(null);
@@ -40,9 +33,7 @@ export function YearStrip({ years, value, onChange }: YearStripProps) {
     const el = scrollerRef.current;
     if (!el || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
 
-    // Only claim the gesture while the strip can still move that way. At either
-    // end, fall through so the wheel scrolls the page instead of the strip
-    // silently eating it and leaving the pointer parked on a dead zone.
+    // Only claim the gesture while the strip can still move that way.
     const maxScroll = el.scrollWidth - el.clientWidth;
     const atEnd =
       event.deltaY > 0 ? el.scrollLeft >= maxScroll - 1 : el.scrollLeft <= 0;

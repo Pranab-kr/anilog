@@ -17,23 +17,7 @@ interface SectionHeaderProps {
   className?: string;
 }
 
-/**
- * The header above every section and rail.
- *
- * The home page's eight rails were eight identical `text-lg font-bold` lines,
- * which is why the page read as one undifferentiated wall of posters — nothing
- * told you where one idea stopped and the next began, so you scrolled past all
- * of it at the same speed.
- *
- * Three registers do that work here: a mono eyebrow naming the *kind* of thing,
- * the title itself, and a muted meta note on the same baseline for the detail
- * (season, count, window). Reading down the page you can now find the section
- * you want from the eyebrows alone.
- *
- * Deliberately not a client component — the server-rendered rails in
- * `home/rails.tsx` render it directly, and only the scroll arrows passed in via
- * `actions` need interactivity.
- */
+/** The header above every section and rail. */
 export function SectionHeader({
   eyebrow,
   title,
@@ -78,13 +62,7 @@ export function SectionHeader({
           <Link
             href={seeAllHref}
             aria-label={`${seeAllLabel} — ${title}`}
-            /*
-             * A labelled link rather than the bare arrow-in-a-circle this
-             * replaced. The circle gave no indication of where it went, and
-             * next to two identical scroll arrows it read as a third scroll
-             * control. The label is hidden below `sm` where the row is tight,
-             * but the arrow keeps the accessible name from `aria-label`.
-             */
+            /* A labelled link rather than the bare arrow-in-a-circle this replaced. */
             className="focus-ring group ml-1 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-meta font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground"
           >
             <span className="hidden sm:inline">{seeAllLabel}</span>

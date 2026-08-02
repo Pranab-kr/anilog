@@ -12,16 +12,7 @@
   --color-app-canvas: var(--app-canvas);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /*
-   * One family, two voices.
-   *
-   * This was Inter for `--font-sans` and Geist for `--font-display` — two
-   * neutral grotesques of near-identical proportion, so the "display" face
-   * bought a third font download and no actual typographic contrast. Geist and
-   * Geist Mono are a designed pair, and the mono is what carries the app's
-   * counts, timestamps and eyebrow labels. Display character now comes from the
-   * scale's negative tracking rather than from a second family.
-   */
+  /* One family, two voices. */
   --font-sans: var(--font-geist-sans);
   --font-display: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
@@ -62,21 +53,7 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
 
-  /*
-   * ─── Semantic type scale ───
-   *
-   * Layered over Tailwind's numeric scale rather than replacing it, so existing
-   * `text-sm`/`text-base` callers keep working while new work reaches for a
-   * name that says what the text *is*.
-   *
-   * Every entry carries its own line-height and tracking. That pairing is the
-   * point: the components previously mixed `text-[9px]`, `text-[10px]`,
-   * `text-[11px]`, `text-[0.625rem]` and `text-xs/relaxed` with no tracking
-   * anywhere, so small text was too loose to read as a label and large text was
-   * too loose to read as a headline. Optical tracking — positive on the small
-   * uppercase sizes, increasingly negative as size climbs — is most of the
-   * distance between "browser defaults" and "designed".
-   */
+  /* ─── Semantic type scale ─── Layered over Tailwind's numeric scale rather than replacing it, so existing text-sm/tex. */
   --text-eyebrow: 0.625rem;
   --text-eyebrow--line-height: 1;
   --text-eyebrow--letter-spacing: 0.14em;
@@ -114,45 +91,19 @@
   --text-hero--letter-spacing: -0.032em;
   --text-hero--font-weight: 600;
 
-  /*
-   * ─── Elevation ramp ───
-   *
-   * `--shadow-minimal` was the app's only depth token, so every surface was
-   * either flat or that one shadow, and hover had nothing to say. These four
-   * steps give the interface a consistent vocabulary: `rest` for a card sitting
-   * on the page, `raised` for the same card under the cursor, `overlay` for
-   * menus and popovers, `modal` for dialogs.
-   *
-   * Values are defined per-theme below (light needs neutral shadows; the dark
-   * themes need a top inner highlight, because a shadow alone is invisible
-   * against a dark surface).
-   */
+  /* ─── Elevation ramp ─── --shadow-minimal was the app's only depth token, so every surface was either flat or that on. */
   --shadow-minimal: var(--card-shadow);
   --shadow-rest: var(--elevation-rest);
   --shadow-raised: var(--elevation-raised);
   --shadow-overlay: var(--elevation-overlay);
   --shadow-modal: var(--elevation-modal);
 
-  /*
-   * ─── Motion ───
-   *
-   * Two curves, used everywhere. `soft` decelerates for entrances and hovers;
-   * `snap` is the same shape but tighter, for state changes that should feel
-   * instant without being abrupt. The JS-driven springs live in `lib/motion.ts`
-   * and are tuned to match these.
-   */
+  /* ─── Motion ─── Two curves, used everywhere. */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out-snap: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /*
-   * ─── Status colors ───
-   *
-   * Registered as real theme colors so `text-status-watching` and
-   * `bg-status-watching/14` work like any other Tailwind color. Each theme
-   * defines the six hues from its own palette — see the note above the
-   * `:root` block.
-   */
+  /* ─── Status colors ─── Registered as real theme colors so text-status-watching and bg-status-watching/14 work like a. */
   --color-status-watching: var(--status-watching);
   --color-status-rewatching: var(--status-rewatching);
   --color-status-completed: var(--status-completed);
@@ -160,39 +111,19 @@
   --color-status-dropped: var(--status-dropped);
   --color-status-plan: var(--status-plan);
 
-  /*
-   * Separator that reads correctly on every theme. `--border` is a solid color
-   * per theme and the components had taken to guessing at opacities off it
-   * (`border-border/70`, `/60`, `/50`, `/40` all appear), which drifts between
-   * themes because it composites against a different surface each time. These
-   * are alpha values on ink/light instead, so the rule is the same weight
-   * everywhere.
-   */
+  /* Separator that reads correctly on every theme. */
   --color-hairline: var(--hairline);
   --color-hairline-strong: var(--hairline-strong);
 }
 
-/*
- * `.light` is an alias for the root palette, not a second copy of it.
- *
- * Every other theme is a class block, so a subtree can be painted in that theme
- * just by carrying its class — which is how the landing page renders live theme
- * previews. Light had no class to carry (next-themes sets `class="light"` on
- * <html>, but the values lived only in `:root`), so a preview tile asking for
- * light silently inherited whichever theme was active.
- */
+/* .light is an alias for the root palette, not a second copy of it. */
 :root,
 .light {
   --card-shadow:
     0px 2px 3px -1px rgba(0, 0, 0, 0.1), 0px 1px 0px rgba(25, 28, 33, 0.02),
     0px 0px 0px 1px rgba(25, 28, 33, 0.08);
 
-  /*
-   * Light elevation: layered neutral shadows plus a hairline ring. Two shadows
-   * per step rather than one — a tight contact shadow for the edge and a wide
-   * soft one for the ambient drop. A single shadow can be tight or soft but not
-   * both, which is why one-shadow cards read as stickers.
-   */
+  /* Light elevation: layered neutral shadows plus a hairline ring. */
   --elevation-rest:
     0 1px 2px -1px rgb(16 20 24 / 0.08), 0 3px 8px -3px rgb(16 20 24 / 0.07),
     0 0 0 1px rgb(16 20 24 / 0.055);
@@ -210,22 +141,14 @@
   --hairline: rgb(16 20 24 / 0.08);
   --hairline-strong: rgb(16 20 24 / 0.14);
 
-  /*
-   * Status hues, tuned for a light background: mid-lightness so the text is
-   * legible when the same value is used for both the label and a 14% tint.
-   */
+  /* Status hues, tuned for a light background: mid-lightness so the text is legible when the same value is used for bot. */
   --status-watching: oklch(0.55 0.17 252);
   --status-rewatching: oklch(0.55 0.19 302);
   --status-completed: oklch(0.52 0.13 152);
   --status-paused: oklch(0.58 0.13 72);
   --status-dropped: oklch(0.55 0.19 25);
   --status-plan: oklch(0.54 0.11 205);
-  /*
-   * App-shell surfaces. Both resolve to --background so the centered sheet is
-   * the same tone as the page behind it — the container is a width constraint,
-   * not a visible surface. Declared once here and inherited by every theme
-   * (each theme redefines --background, and these follow it).
-   */
+  /* App-shell surfaces. */
   --app-shell: var(--background);
   --app-canvas: var(--background);
   --background: oklch(1 0 0);
@@ -305,15 +228,7 @@
   --status-plan: oklch(0.75 0.1 205);
 }
 
-/*
- * ─── Custom Dark Themes ───
- *
- * Each also defines its own six status hues from its own palette. This is the
- * detail that makes the theme feel like a theme rather than a repaint: the
- * status badges used to be stock Tailwind `blue-100`/`green-100`/`amber-100`,
- * which are foreign to eight of the ten palettes here — a Tailwind blue chip on
- * gruvbox or everforest reads as a component someone forgot to style.
- */
+/* ─── Custom Dark Themes ─── Each also defines its own six status hues from its own palette. */
 .catppuccin {
   --background: #151522;
   --foreground: #cdd6f4;
@@ -482,17 +397,7 @@
   --ring: #fabd2f;
 }
 
-/*
- * ─── Status matrix ───
- *
- * Kept together rather than spread through the theme blocks above, so the whole
- * mapping can be read as one table and a new theme is one row to add.
- *
- * Each row is drawn from that palette's own named colors, so a "Completed" chip
- * is gruvbox green on gruvbox and everforest green on everforest. Where a
- * palette has no distinct sixth hue (rose-pine has no green), the nearest
- * in-family value is used rather than importing a foreign one.
- */
+/* ─── Status matrix ─── Kept together rather than spread through the theme blocks above, so the whole mapping can be. */
 .catppuccin {
   --status-watching: #89b4fa; /* blue */
   --status-rewatching: #cba6f7; /* mauve */
@@ -579,16 +484,7 @@
     0px 2px 6px -1px rgba(0, 0, 0, 0.5), 0px 1px 0px rgba(0, 0, 0, 0.2),
     0px 0px 0px 1px rgba(255, 255, 255, 0.08);
 
-  /*
-   * Dark elevation. The load-bearing part is the `inset 0 1px 0` top highlight:
-   * on a dark surface a drop shadow has almost nothing to darken, so depth has
-   * to come from a lit top edge instead — the surface catching light from above.
-   * That single inch of white is what separates a dark card that looks moulded
-   * from one that looks like a rectangle of slightly different grey.
-   *
-   * The outer `0 0 0 1px` ring strengthens with elevation so a dialog reads as
-   * nearer the viewer than the card behind it, not just larger.
-   */
+  /* Dark elevation. */
   --elevation-rest:
     inset 0 1px 0 0 rgb(255 255 255 / 0.055),
     0 1px 2px -1px rgb(0 0 0 / 0.55), 0 3px 10px -4px rgb(0 0 0 / 0.45),
@@ -615,25 +511,13 @@
     @apply border-border outline-ring/50;
   }
   body {
-    /*
-     * Canvas, not --background: the contained shell paints --app-shell on top,
-     * and this is what shows in the gutters beside it (and beyond the last
-     * scroll position on overscroll).
-     *
-     * No min-width floor: a 320px minimum plus the pages' horizontal padding
-     * overflowed the viewport by 48px on 320px devices. The responsive
-     * breakpoints already handle narrow screens.
-     */
+    /* Canvas, not --background: the contained shell paints --app-shell on top, and this is what shows in the gutters besi. */
     @apply bg-app-canvas text-foreground;
   }
   ::selection {
     @apply bg-primary text-primary-foreground;
   }
-  /*
-   * A themed scrollbar rather than the browser's. Lenis animates the scroll
-   * position but the native scrollbar is still what's drawn, so on the dark
-   * themes an unstyled one is a bright grey slab down the edge of the page.
-   */
+  /* A themed scrollbar rather than the browser's. */
   html {
     scrollbar-width: thin;
     scrollbar-color: var(--hairline-strong) transparent;
@@ -642,14 +526,7 @@
 
 /* ─── Shared utilities ─────────────────────────────────────────────────────── */
 
-/*
- * One focus treatment for the whole app.
- *
- * Most of the hand-rolled buttons — the rail arrows, the mobile nav tabs, the
- * explore sidebar and hub tiles, the theme swatches — had no focus-visible
- * style at all, so keyboard navigation was invisible on them. `Button` has its
- * own ring; this is for everything that isn't a `Button`.
- */
+/* One focus treatment for the whole app. */
 @utility focus-ring {
   &:focus-visible {
     outline: 2px solid var(--ring);
@@ -657,11 +534,7 @@
   }
 }
 
-/*
- * Same ring, drawn inside the element. For targets clipped by an
- * `overflow-hidden` ancestor — media cards, rail items — where an offset
- * outline is cropped away and the focus state silently disappears.
- */
+/* Same ring, drawn inside the element. */
 @utility focus-ring-inset {
   &:focus-visible {
     outline: 2px solid var(--ring);
@@ -669,18 +542,7 @@
   }
 }
 
-/*
- * Section label: mono, uppercase, tracked out. One class instead of the
- * four-utility incantation (`font-mono text-[10px] font-semibold uppercase
- * tracking-[0.14em]`) so every eyebrow in the app is identical.
- *
- * Deliberately sets no colour. It nearly did — `--muted-foreground` is what
- * almost every eyebrow wants — but a utility that sets `color` collides with
- * `text-primary` on the one that doesn't, and which of the two wins comes down
- * to Tailwind's internal sort order rather than anything visible in the markup.
- * That resolves correctly today and would break silently the day it stops.
- * Callers pass their own `text-*`.
- */
+/* Section label: mono, uppercase, tracked out. */
 @utility eyebrow {
   font-family: var(--font-mono);
   font-size: var(--text-eyebrow);
@@ -690,16 +552,7 @@
   text-transform: uppercase;
 }
 
-/*
- * Status pill. Colour comes from `--status-color`, which the `[data-status]`
- * rules below bind to the current theme's hue — so the chip is authored once
- * and is correct in all ten themes.
- *
- * The tint/ring/text are all mixes of that one value, which keeps the chip
- * legible without needing a separate foreground colour per status: at 16% the
- * background is dark enough (or light enough) that the full-strength hue always
- * has contrast against it.
- */
+/* Status pill. */
 @utility status-chip {
   --status-color: var(--muted-foreground);
   background-color: color-mix(in oklab, var(--status-color) 16%, transparent);
@@ -733,16 +586,7 @@
   --status-color: var(--status-plan);
 }
 
-/*
- * There is deliberately no `surface` shorthand utility here.
- *
- * An earlier pass had one bundling `bg-card` + `shadow-rest` + the transition,
- * but every real call site needed to vary one of the three — a translucent
- * card, a different hover target, no transition at all — so it was always
- * `surface` plus two overrides. `bg-card shadow-rest` composes better and reads
- * the same. (It also turned out Tailwind's scanner picks candidates out of
- * comments, so the prose word "surface" alone was emitting the rule.)
- */
+/* There is deliberately no surface shorthand utility here. */
 
 /* Hide scrollbar for Chrome, Safari and Opera */
 .no-scrollbar::-webkit-scrollbar {
@@ -754,18 +598,7 @@
   scrollbar-width: none;  /* Firefox */
 }
 
-/*
- * Skeleton shimmer.
- *
- * Replaces `animate-pulse` on skeletons: pulsing the whole element's opacity
- * reads as a blink, because every skeleton on the page dims and brightens in
- * unison. A gradient sweeping left-to-right keeps the placeholder at constant
- * opacity and gives the loading state a direction instead.
- *
- * The sweep lives on a ::after overlay so the base `bg-muted` stays put, and
- * `background-position` is the only animated property (compositor-friendly —
- * no layout or paint per frame).
- */
+/* Skeleton shimmer. */
 @keyframes skeleton-shimmer {
   from {
     background-position: 200% 0;
@@ -794,29 +627,14 @@
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 
-/*
- * Users who ask for reduced motion get a static placeholder. The skeleton still
- * conveys "content is loading" through its shape, so removing the sweep costs
- * nothing — unlike the pulse, which was the only loading signal it had.
- */
+/* Users who ask for reduced motion get a static placeholder. */
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer::after {
     animation: none;
   }
 }
 
-/*
- * Contained app shell.
- *
- * The app renders as a centered sheet (--app-shell) floating on a recessed
- * canvas (--app-canvas). The separation is carried by the surface colors
- * alone — no rails, no border — so the sheet edge reads as a soft change in
- * tone rather than a drawn line.
- *
- * Uses its own --app-shell/--app-canvas rather than --card/--background: in
- * light mode this app sets both --card and --background to pure white, so a
- * shell painted with --card would be invisible against the page.
- */
+/* Contained app shell. */
 .app-shell-canvas {
   background-color: var(--app-canvas);
 }
@@ -826,50 +644,12 @@
   position: relative;
 }
 
-/*
- * Hover is suppressed while the page is scrolling.
- *
- * With the cursor resting over a rail, scrolling drags every card underneath it
- * in turn. Each entry/exit starts that card's hover work — a `box-shadow`
- * transition (a repaint, not a composite) plus a 500ms `scale-105` on a
- * full-bleed cover — so a single wheel gesture can leave a dozen cards
- * animating at once, on the same frames Lenis needs to advance the scroll. The
- * result is scroll that stutters over cards and is smooth everywhere else.
- *
- * `pointer-events: none` for the duration of the scroll stops hover from ever
- * being entered, which is cheaper than making each hover cheap. Lenis owns the
- * `lenis-scrolling` class on <html> and clears it when the animation settles,
- * so the card under the cursor picks its hover back up the moment scrolling
- * ends. Clicks are unaffected — you cannot click mid-scroll anyway.
- *
- * Applied to the children rather than the scroller itself: the rails are also
- * horizontal scroll containers, and a scroller with `pointer-events: none`
- * stops receiving wheel events, so a sideways flick during the tail of a
- * vertical scroll would do nothing. The cards go inert; the container that
- * needs the wheel does not.
- */
+/* Hover is suppressed while the page is scrolling. */
 html.lenis-scrolling .hover-idle-while-scrolling > * {
   pointer-events: none;
 }
 
-/*
- * Home spotlight countdown bar.
- *
- * A readout, not a clock. An earlier version had the component advance on this
- * animation's `animationend` — one self-synchronising timer, and a mistake:
- * it made a decorative animation load-bearing for a functional behaviour, so
- * anything that suppressed the animation stopped the carousel dead with no
- * fallback. The `setTimeout` in `spotlight.tsx` drives the rotation now; this
- * only shows how far through it is. Duration comes from the same constant, set
- * inline as `animation-duration`.
- *
- * Deliberately *not* disabled under `prefers-reduced-motion`. It's a progress
- * indicator — a bar filling once over seven seconds, on the same footing as a
- * loading bar — and suppressing it would remove the only cue that the panel is
- * about to change, which is worse for someone who wants fewer surprises. The
- * motion that query should quiet is the hero's cross-fade, and that's handled
- * in the component via `useReducedMotion`.
- */
+/* Home spotlight countdown bar. */
 @keyframes spotlight-advance {
   from {
     transform: scaleX(0);
@@ -890,18 +670,7 @@ html.lenis-scrolling .hover-idle-while-scrolling > * {
   animation-play-state: paused;
 }
 
-/*
- * Landing cover marquee.
- *
- * The track renders its tiles twice and slides exactly -50%, so the second
- * copy lands where the first started and the seam is never visible. Sizing is
- * intrinsic (`w-max`), which is why the shift is a percentage rather than a
- * pixel figure — the loop stays seamless at any tile count or breakpoint.
- *
- * Only `transform` animates, so the whole thing runs on the compositor and
- * never triggers layout. Duration is per-row via --marquee-duration: two rows
- * moving at slightly different speeds read as depth instead of one slab.
- */
+/* Landing cover marquee. */
 @keyframes marquee-drift {
   from {
     transform: translate3d(0, 0, 0);
@@ -921,12 +690,7 @@ html.lenis-scrolling .hover-idle-while-scrolling > * {
   animation-direction: reverse;
 }
 
-/*
- * A continuously moving wall of images is precisely the kind of ambient motion
- * that triggers vestibular symptoms, and it carries no information — the covers
- * say the same thing standing still. Lenis is disabled under this query too,
- * so the page becomes fully static.
- */
+/* A continuously moving wall of images is precisely the kind of ambient motion that triggers vestibular symptoms, and. */
 @media (prefers-reduced-motion: reduce) {
   .marquee-track {
     animation: none;

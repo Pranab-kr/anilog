@@ -8,18 +8,7 @@ import {
 import { MediaRail } from "@/components/home/media-rail";
 import { Spotlight } from "@/components/home/spotlight";
 
-/**
- * One async server component per home rail.
- *
- * Each is rendered inside its own `<Suspense>` in `app/home/page.tsx`, so Next
- * streams them independently — the shell and header paint immediately and each
- * rail pops in as its AniList call resolves, instead of every rail waiting on
- * the slowest one (the old single `Promise.all`).
- *
- * Failure is per-rail: the explore actions return `{success,data}` rather than
- * throwing, and `MediaRail` renders nothing for an empty list, so one
- * rate-limited call drops one rail rather than blanking the page.
- */
+/** One async server component per home rail. */
 
 type Season = "WINTER" | "SPRING" | "SUMMER" | "FALL";
 
@@ -66,22 +55,7 @@ function renderRail(
 /** How many trending titles the hero cycles through. */
 const SPOTLIGHT_COUNT = 10;
 
-/**
- * The page's opening beat.
- *
- * Prefers entries that actually have a `bannerImage` — AniList leaves it null
- * often enough that taking the first four outright would land several on the
- * blurred-cover fallback, and the banner is most of what makes the section read
- * as a hero. Falls back to whatever came back if none have one, so a thin
- * response degrades to the old look rather than to nothing.
- *
- * Asks for the same `(ANIME, 1, 20)` page as `TrendingAnimeRail` on purpose:
- * identical arguments mean an identical cache key, so the two share one
- * upstream AniList call instead of spending two of a ~30/min budget. Changing
- * this page size silently un-shares them — note that means `SPOTLIGHT_COUNT`
- * can't exceed 20 without a second request, and in practice the banner filter
- * below is what bounds it.
- */
+/** The page's opening beat. */
 export async function SpotlightSection() {
   const result = await getTrendingMedia("ANIME", 1, 20);
   const all = result.data ?? [];

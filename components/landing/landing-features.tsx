@@ -69,9 +69,7 @@ export function LandingFeatures() {
         {FEATURES.map((feature, index) => (
           <Reveal
             key={feature.title}
-            // Staggered by column, not by index: on a 3-up grid this walks the
-            // delay across each row instead of cascading down the whole list,
-            // which would leave the last card arriving nearly a second late.
+            // Staggered by column, not by index: on a 3-up grid this walks the // delay across each row instead of cascading d...
             delay={(index % 3) * 0.08}
             className="h-full"
           >

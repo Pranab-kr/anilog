@@ -1,23 +1,6 @@
 import "server-only";
 
-/**
- * AniList OAuth2 (Authorization Code Grant) helpers.
- *
- * Flow:
- *   1. Redirect user → https://anilist.co/api/v2/oauth/authorize?client_id=...&response_type=code
- *   2. AniList redirects back to {redirectUri}?code=...
- *   3. Server exchanges `code` for an `access_token` (JWT, long-lived — AniList
- *      does NOT issue refresh tokens).
- *
- * Because AniList returns only an access token (no user profile / email), it is
- * a *linked account*, not a login provider. We fetch the user's identity via
- * the `Viewer` GraphQL query after obtaining the token.
- *
- * Env vars:
- *   ANILIST_CLIENT_ID
- *   ANILIST_CLIENT_SECRET
- *   (optional) ANILIST_REDIRECT_URI — defaults to ${APP_URL}/api/anilist/callback
- */
+/** AniList OAuth2 (Authorization Code Grant) helpers. */
 
 const AUTHORIZE_URL = "https://anilist.co/api/v2/oauth/authorize";
 const TOKEN_URL = "https://anilist.co/api/v2/oauth/token";

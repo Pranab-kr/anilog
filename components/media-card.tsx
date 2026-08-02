@@ -121,15 +121,7 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
               </div>
             )}
             <div className="absolute top-2 left-2 right-2 flex justify-between items-start">
-              {/*
-               * The status pill takes its colour from the active theme via
-               * `--status-color` (see the `[data-status]` rules in
-               * globals.css). It was a hardcoded Tailwind ramp —
-               * `bg-blue-100 text-blue-700 dark:bg-blue-900/30` and five more
-               * like it — which meant a stock Tailwind blue chip sat on
-               * gruvbox, everforest, nord and five other palettes that contain
-               * no such blue.
-               */}
+              {/* The status pill takes its colour from the active theme via --status-color (see the [data-status] rules in globals.c. */}
               <Badge
                 variant="status"
                 data-status={status}
@@ -138,12 +130,7 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
                 {statusDisplayMap[status]}
               </Badge>
               <DropdownMenu>
-                {/*
-                 * `render`, not a nested `<Button>`. Base UI's Trigger renders
-                 * its own `<button>`, so wrapping one inside it produced a
-                 * button within a button — invalid HTML, and two tab stops for
-                 * one control.
-                 */}
+                {/* render, not a nested <Button>. */}
                 <DropdownMenuTrigger
                   render={
                     <Button

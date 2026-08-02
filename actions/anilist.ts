@@ -79,10 +79,7 @@ export async function getAniListConnection(): Promise<{
   }
 }
 
-/**
- * Build the AniList OAuth authorization URL for the current user.
- * The caller (client) should `window.location.href = url` to redirect.
- */
+/** Build the AniList OAuth authorization URL for the current user. */
 export async function getAniListAuthUrl(): Promise<{
   success: boolean;
   url?: string;
@@ -102,15 +99,7 @@ export async function getAniListAuthUrl(): Promise<{
   }
 }
 
-/**
- * Handle the OAuth callback.
- *
- * Called by `app/api/anilist/callback/route.ts` after receiving the code.
- * Exchanges the code for a token, fetches the AniList viewer identity, and
- * upserts the `anilist_account` row.
- *
- * Returns the viewer info so the route can display it in the redirect flash.
- */
+/** Handle the OAuth callback. */
 export async function handleAniListCallback(code: string): Promise<{
   success: boolean;
   viewer?: AniListViewer;
@@ -191,19 +180,13 @@ export async function disconnectAniList(): Promise<{
   }
 }
 
-/**
- * Internal helper: get the stored AniList access token for the current user.
- * Used by write-through sync — not exported to client.
- */
+/** Internal helper: get the stored AniList access token for the current user. */
 export async function _getAniListAccessToken(): Promise<string | null> {
   const row = await getAnilistAccountRow();
   return row?.accessToken ?? null;
 }
 
-/**
- * Search AniList media by title. Callable from client components.
- * Public AniList read — no token required.
- */
+/** Search AniList media by title. */
 export async function searchAniList(
   term: string,
   type: "ANIME" | "MANGA",

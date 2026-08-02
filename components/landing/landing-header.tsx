@@ -4,14 +4,7 @@ import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeSelector } from "@/components/theme-selector";
 
-/**
- * Landing header.
- *
- * Not `AppHeader`: that one is built around a signed-in session (notifications,
- * user name, the add-media command palette) and lives inside `AppShell`, whose
- * `MobileNav` links straight to authenticated routes. A logged-out visitor gets
- * this instead — brand, theme picker, and the two auth entry points.
- */
+/** Landing header. */
 export function LandingHeader() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl">

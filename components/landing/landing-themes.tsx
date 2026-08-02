@@ -10,13 +10,7 @@ import {
 import { Reveal } from "@/components/landing/reveal";
 import { cn } from "@/lib/utils";
 
-/**
- * `id` doubles as the CSS class each theme is defined under in `globals.css`,
- * which is what lets a preview tile paint itself in a theme it isn't running:
- * put the class on a wrapper and every `--background`/`--card`/`--primary`
- * inside resolves to that theme's value. No palette is duplicated in JS, so
- * these can never drift from the stylesheet.
- */
+/** id doubles as the CSS class each theme is defined under in globals.css, which is what lets a preview tile paint its. */
 /** Never resubscribes — "have we hydrated" changes exactly once, at hydration. */
 const noopSubscribe = () => () => {};
 
@@ -60,16 +54,7 @@ function ThemePreview() {
 export function LandingThemes() {
   const { theme, setTheme } = useTheme();
 
-  /*
-   * The active theme is only known on the client — the server has no idea which
-   * one this visitor picked, and next-themes reads it from localStorage. Marking
-   * a tile before hydration would render the server's guess and then correct
-   * itself, so selection is withheld for exactly one paint.
-   *
-   * `useSyncExternalStore` rather than a `setState` in an effect: it gives the
-   * server snapshot (false) and the client snapshot (true) without a second
-   * render pass, which is what the "no setState in an effect" rule is asking for.
-   */
+  /* The active theme is only known on the client   the server has no idea which one this visitor picked, and next-theme. */
   const hydrated = useSyncExternalStore(
     noopSubscribe,
     () => true,
@@ -101,10 +86,7 @@ export function LandingThemes() {
                     : "border-border/70 hover:border-primary/40",
                 )}
               >
-                {/*
-                  The theme's own class scopes its variables to this subtree —
-                  the tile shows the real palette without switching the page.
-                */}
+                {/* The theme's own class scopes its variables to this subtree   the tile shows the real palette without switching the. */}
                 <div className={entry.id}>
                   <ThemePreview />
                 </div>

@@ -237,12 +237,7 @@ export function MediaList() {
 						)}
 					</button>
 				</form>
-				{/*
-				 * Both controls sit at the default size so they match the search
-				 * field's height. They were `size="sm"`, which put two 24px buttons
-				 * next to a 40px input — the row read as three unrelated things
-				 * rather than one toolbar.
-				 */}
+				{/* Both controls sit at the default size so they match the search field's height. */}
 				<div className="flex w-full items-center gap-2 sm:w-auto">
 					<SyncButton />
 					<DropdownMenu>
@@ -286,14 +281,7 @@ export function MediaList() {
 						type="button"
 						onClick={() => setActiveFilter(filter)}
 						aria-pressed={activeFilter === filter}
-						/*
-						 * Plain buttons rather than `Button variant="ghost"`. A chip
-						 * group wants one shape with two states; layering an override
-						 * on top of a variant meant the active chip inherited the
-						 * ghost hover (`hover:bg-primary hover:text-secondary-foreground`
-						 * — a foreground token from a different scale) and flickered
-						 * to an unrelated colour when you moused over the selected one.
-						 */
+						/* Plain buttons rather than Button variant="ghost". */
 						className={cn(
 							"focus-ring inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 text-meta font-medium",
 							"transition-[background-color,border-color,color,box-shadow] duration-150 ease-[var(--ease-out-snap)] sm:shrink",
@@ -315,12 +303,7 @@ export function MediaList() {
 					transition={{ duration: shouldReduceMotion ? 0 : DURATION.base }}
 					className="space-y-6"
 				>
-					{/*
-					 * Only reserve the pagination strip when a previous fetch already
-					 * proved the list spans multiple pages — on a first load we don't
-					 * know, and a placeholder for a strip that never renders shifts the
-					 * grid up just as badly as a missing one shifts it down.
-					 */}
+					{/* Only reserve the pagination strip when a previous fetch already proved the list spans multiple pages   on a first l. */}
 					{totalPages > 1 && (
 						<div className="mx-auto flex h-9 max-w-4xl items-center justify-center">
 							<Skeleton className="h-8 w-56 rounded-md" />

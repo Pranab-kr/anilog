@@ -47,23 +47,12 @@ export default async function HomePage() {
   const currentYear = now.getFullYear();
   const next = nextSeasonOf(now);
 
-  // Each rail is its own Suspense boundary so Next streams them independently:
-  // the header and page frame paint at once, and rails fill in as their AniList
-  // calls resolve rather than all eight blocking on the slowest.
+  // Each rail is its own Suspense boundary so Next streams them independently: // the header and page frame paint at...
   return (
     <AppShell>
       <AppHeader userName={session.user.name} />
       <PageFrame>
-        {/*
-         * Three movements, not one list.
-         *
-         * The page used to be eight `space-y-8` rails in a row, which gave a
-         * returning user no way to tell "what I'm watching" from "what exists"
-         * without reading every heading. Now: the spotlight opens, the user's
-         * own shelf follows, and a single rule hands off to the catalog. The
-         * rule is the only one on the page — it means something precisely
-         * because it isn't repeated between every rail.
-         */}
+        {/* Three movements, not one list. */}
         <div className="space-y-10 sm:space-y-12">
           <Suspense fallback={<SpotlightSkeleton />}>
             <SpotlightSection />

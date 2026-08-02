@@ -10,19 +10,7 @@ import { SectionHeader } from "@/components/section-header";
 import { useMediaStore } from "@/store/media-store";
 import { cn } from "@/lib/utils";
 
-/**
- * The user's own in-progress entries.
- *
- * Distinct from `MediaRail` because these are already in the library — the
- * useful affordance is progress, not add-to-list. So this rail is the one place
- * on `/home` where the cards are bigger, the progress bar is on the artwork
- * rather than under it, and the primary action logs an episode.
- *
- * That last part is new. Home's job for a returning user is "I watched one
- * more" and until now that meant navigating to the library, finding the entry
- * and clicking there. The `+1` is the same `updateProgress` call the library
- * card makes, so the store and AniList sync behave identically.
- */
+/** The user's own in-progress entries. */
 export function ContinueRail({ items }: { items: MediaItem[] }) {
   const updateProgress = useMediaStore((state) => state.updateProgress);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -74,17 +62,7 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
                   </div>
                 )}
 
-                {/*
-                 * A scrim under the caption rather than a pill around it. The
-                 * old `bg-black/85` chip floated on the artwork; a gradient
-                 * that the poster fades into reads as part of the image, and
-                 * it gives the progress bar below something to sit on at any
-                 * cover brightness.
-                 *
-                 * No `backdrop-blur` — always visible, so it would be
-                 * re-blurred on every scrolled frame for no gain over an
-                 * opaque gradient. See the note in `explore-media-card.tsx`.
-                 */}
+                {/* A scrim under the caption rather than a pill around it. */}
                 <div
                   aria-hidden="true"
                   className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 via-black/45 to-transparent"
@@ -101,11 +79,7 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
                     </span>
                   </div>
 
-                  {/*
-                   * The progress track, drawn here rather than with the shared
-                   * `Progress` component: on artwork it needs white-on-scrim
-                   * values, not the theme's foreground alpha.
-                   */}
+                  {/* The progress track, drawn here rather than with the shared Progress component: on artwork it needs white-on-scrim v. */}
                   <div className="h-1 w-full overflow-hidden rounded-full bg-white/25">
                     <div
                       className="h-full rounded-full bg-primary shadow-[0_0_6px_-1px_var(--primary)] transition-[width] duration-500 ease-[var(--ease-out-soft)]"
@@ -114,11 +88,7 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
                   </div>
                 </div>
 
-                {/*
-                 * Log an episode without leaving home. Always present on touch
-                 * (there is no hover to reveal it) and revealed on pointer
-                 * devices, which is the same rule the library card follows.
-                 */}
+                {/* Log an episode without leaving home. */}
                 <button
                   type="button"
                   aria-label={`Add one to ${item.title}`}

@@ -17,11 +17,7 @@ interface ExploreMediaGridProps {
   hasNextPage?: boolean;
   /** Append the next page — the desktop infinite-scroll path. */
   onLoadMore?: () => void;
-  /**
-   * Replace the grid with a specific page — the mobile pagination path.
-   * When omitted, mobile falls back to the infinite-scroll behaviour, so
-   * callers that can't address pages directly still work.
-   */
+  /** Replace the grid with a specific page   the mobile pagination path. */
   onGoToPage?: (page: number) => void;
   /** Current page number, required for the mobile pager to label itself. */
   page?: number;
@@ -44,30 +40,11 @@ export function ExploreMediaGrid({
   const observerTarget = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
 
-  /*
-   * Phones page; desktops keep the infinite scroll.
-   *
-   * On a phone the auto-append is actively hostile: each page adds 30 cards
-   * with their own posters to a list that never ends, so memory and decode
-   * cost climb the whole time the user browses and there is no way back to
-   * the controls under the grid. `isMobile === undefined` is the
-   * pre-hydration frame — neither mode is active yet, which keeps a phone
-   * from firing one desktop-style append before the breakpoint resolves.
-   */
+  /* Phones page; desktops keep the infinite scroll. */
   const usePagination = isMobile === true && onGoToPage !== undefined;
   const useInfiniteScroll = isMobile === false;
 
-  /*
-   * Paging replaces the grid in place, so without this the user lands mid-list
-   * on page 2 looking at cards they never scrolled to. Scrolls the grid top
-   * into view rather than the document top, which keeps the section heading and
-   * sort control visible.
-   *
-   * Routed through Lenis when it's running: a native smooth `scrollIntoView`
-   * and Lenis's own animation loop both drive window scroll, and the two fight
-   * for it. Lenis is null under `prefers-reduced-motion`, where the native
-   * instant path is the correct behaviour anyway.
-   */
+  /* Paging replaces the grid in place, so without this the user lands mid-list on page 2 looking at cards they never sc. */
   const goToPage = (next: number) => {
     onGoToPage?.(next);
     const target = gridRef.current;

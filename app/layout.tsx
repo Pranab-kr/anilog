@@ -7,13 +7,7 @@ import { SWRProvider } from "@/components/swr-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "sonner";
 
-/*
- * Geist Sans carries the interface and headings; Geist Mono carries counts,
- * eyebrow labels and timestamps. Inter used to sit alongside these as
- * `--font-sans` while Geist was `--font-display` — a third download for two
- * faces that look alike at every size. Dropping it removes a render-blocking
- * font and gives the type an actual pairing. See the note in `globals.css`.
- */
+/* Geist Sans carries the interface and headings; Geist Mono carries counts, eyebrow labels and timestamps. */
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -31,14 +25,7 @@ export const metadata: Metadata = {
   description: "A relaxing space to keep track of your favorite anime and manga.",
 };
 
-/**
- * Without this, mobile browsers assume a ~980px desktop layout and scale the
- * whole page down — every responsive breakpoint in the app is bypassed and
- * text renders unreadably small on a phone.
- *
- * `maximumScale`/`userScalable` are deliberately left at their defaults so
- * pinch-zoom keeps working; blocking it is an accessibility failure.
- */
+/** Without this, mobile browsers assume a ~980px desktop layout and scale the whole page down   every responsive break. */
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

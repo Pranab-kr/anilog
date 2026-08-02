@@ -242,9 +242,7 @@ export async function getMediaPage(input: MediaPageInput = {}): Promise<{
         case "score":     return [sql`${media.rating} DESC NULLS LAST`, desc(media.updatedAt)];
         case "progress":  return [desc(media.progress), desc(media.updatedAt)];
         case "createdAt": return [desc(media.createdAt)];
-        // Imported entries use AniList's timestamp; manual entries fall back to
-        // the local timestamp. Local edits mirror their time into
-        // anilistUpdatedAt below so this order is correct immediately.
+        // Imported entries use AniList's timestamp; manual entries fall back to // the local timestamp.
         default:          return [
           sql`COALESCE(${media.anilistUpdatedAt}, ${media.updatedAt}) DESC`,
           desc(media.createdAt),

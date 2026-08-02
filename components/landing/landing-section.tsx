@@ -1,13 +1,7 @@
 import { Reveal } from "@/components/landing/reveal";
 import { cn } from "@/lib/utils";
 
-/**
- * Shared bounds for every landing section.
- *
- * Wider than `AppShell`'s 80rem sheet on purpose — the app column is sized for
- * 6–7 column media grids, whereas these sections are reading-width blocks that
- * look cramped and off-center if they inherit the app's grid constraint.
- */
+/** Shared bounds for every landing section. */
 export function LandingSection({
   children,
   className,

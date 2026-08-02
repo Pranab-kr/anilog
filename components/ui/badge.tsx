@@ -15,16 +15,7 @@ const badgeVariants = cva(
         outline: "border-hairline-strong text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground bg-input/20 dark:bg-input/30",
         ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
-        /*
-         * Library status. Carries no colour of its own — the `status-chip`
-         * utility reads `--status-color`, which the `[data-status]` rules in
-         * globals.css bind to the current theme's hue. So:
-         *
-         *   <Badge variant="status" data-status={status}>
-         *
-         * is correct in all ten themes, where the old hardcoded
-         * `bg-blue-100 text-blue-700 dark:bg-blue-900/30` was correct in two.
-         */
+        /* Library status. */
         status: "status-chip",
       },
     },

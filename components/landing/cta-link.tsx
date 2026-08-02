@@ -2,15 +2,7 @@ import Link from "next/link";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-/**
- * Landing-page call to action.
- *
- * Deliberately *not* `buttonVariants`. The app's button scale is tuned for a
- * dense tracking UI — `size="lg"` is a 32px control above `sm:` — which reads
- * as a toolbar affordance, not the primary action on a marketing page. The
- * colors are the same theme tokens, so this stays in step with all ten themes;
- * only the scale differs.
- */
+/** Landing-page call to action. */
 const ctaVariants = cva(
   "inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
   {

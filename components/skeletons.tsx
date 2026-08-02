@@ -1,17 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-/**
- * Reusable skeleton shapes for media grids, home rails, and the home shell.
- *
- * Geometry mirrors the real cards so the skeleton→content swap is jitter-free:
- * `ExploreMediaCard` / `MediaCard` use a 2:3 poster over a `p-2` info block
- * with two text lines; `MediaRail` cards are `w-[120px] sm:w-[150px]`.
- *
- * The underlying `Skeleton` carries the shimmer sweep (`.skeleton-shimmer` in
- * globals.css), which reduces to a static placeholder under
- * `prefers-reduced-motion`.
- */
+/** Reusable skeleton shapes for media grids, home rails, and the home shell. */
 
 /** One explore/list card silhouette — 2:3 poster + 2 text lines. */
 export function MediaCardSkeleton() {
@@ -26,15 +16,7 @@ export function MediaCardSkeleton() {
   );
 }
 
-/**
- * Responsive grid of card skeletons.
- *
- * The two real grids do NOT share a column ramp — `media-list.tsx` runs
- * 1/2/3/4/6 and `explore-media-grid.tsx` runs 3/4/5/6/7 — so the caller passes
- * its own grid classes via `className`. A skeleton whose column count differs
- * from the content it stands in for causes the exact layout shift it exists to
- * prevent, so there is deliberately no one-size default here.
- */
+/** Responsive grid of card skeletons. */
 export function MediaCardGridSkeleton({
   count = 12,
   className,
@@ -51,17 +33,7 @@ export function MediaCardGridSkeleton({
   );
 }
 
-/**
- * One library-list card silhouette.
- *
- * `MediaCard` is NOT a single shape across breakpoints: below `sm` it is a
- * horizontal row (`min-h-[168px]`, a `w-28` poster on the left, text + a
- * pill-sized `+1` control on the right) and at `sm` and up it flips to a
- * stacked 3:4 poster with the info block underneath. `MediaCardSkeleton`'s
- * full-width 2:3 poster is right for the explore grid but on a one-column
- * phone layout it renders as a tall empty slab that looks nothing like the
- * row it precedes — hence a separate shape here.
- */
+/** One library-list card silhouette. */
 export function MediaListCardSkeleton() {
   return (
     <div className="overflow-hidden rounded-xl bg-card/50 shadow-rest dark:bg-card/25">
@@ -87,11 +59,7 @@ export function MediaListCardSkeleton() {
   );
 }
 
-/**
- * Grid of library-list card skeletons. The column ramp is fixed here (rather
- * than passed in, as with `MediaCardGridSkeleton`) because only one grid uses
- * this shape and it must stay in lockstep with `media-list.tsx`.
- */
+/** Grid of library-list card skeletons. */
 export function MediaListGridSkeleton({ count = 6 }: { count?: number }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
@@ -102,11 +70,7 @@ export function MediaListGridSkeleton({ count = 6 }: { count?: number }) {
   );
 }
 
-/**
- * One home-rail skeleton: the two-line section header and a horizontal strip of
- * card posters. Geometry tracks `MediaRail` — an eyebrow above the title, and
- * cards at `w-[124px] sm:w-[158px]` with a `gap-3 sm:gap-4` rhythm.
- */
+/** One home-rail skeleton: the two-line section header and a horizontal strip of card posters. */
 export function MediaRailSkeleton() {
   return (
     <section className="space-y-4">
@@ -130,13 +94,7 @@ export function MediaRailSkeleton() {
   );
 }
 
-/**
- * The home spotlight, held open while AniList answers.
- *
- * Matches the real section's `min-h` at both breakpoints — this is the tallest
- * thing on the page, so a fallback that's even slightly short throws every rail
- * below it down the screen the moment the data lands.
- */
+/** The home spotlight, held open while AniList answers. */
 export function SpotlightSkeleton() {
   return (
     <div className="relative overflow-hidden rounded-2xl shadow-rest">
@@ -156,10 +114,7 @@ export function SpotlightSkeleton() {
   );
 }
 
-/**
- * Full home-page skeleton: header bar + a continue-watching rail placeholder +
- * N catalog rails. Used by `app/home/loading.tsx` for the first navigation.
- */
+/** Full home-page skeleton: header bar + a continue-watching rail placeholder + N catalog rails. */
 export function HomeSkeleton({ rails = 7 }: { rails?: number }) {
   return (
     <div className="min-h-screen">

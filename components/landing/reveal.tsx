@@ -3,16 +3,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 
-/**
- * Scroll-triggered entrance for a landing section.
- *
- * A client wrapper rather than a `motion` element per section, so the sections
- * themselves stay server components — only this shell ships to the browser and
- * the marketing copy inside it is rendered on the server.
- *
- * `once: true` matters here: re-animating on every pass turns a long marketing
- * page into a flickering one when the user scrolls back up.
- */
+/** Scroll-triggered entrance for a landing section. */
 export function Reveal({
   children,
   delay = 0,

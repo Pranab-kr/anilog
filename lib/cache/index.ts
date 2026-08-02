@@ -1,20 +1,7 @@
 import "server-only";
 import { Redis } from "@upstash/redis";
 
-/**
- * Distributed cache boundary (Upstash Redis).
- *
- * Optional by design: the client is only constructed when both env vars are
- * present. Without them every call is a no-op — `cacheGet` returns null and
- * `cacheSet` does nothing — so dev, preview, and CI run with zero Redis config
- * and simply fall back to the Next.js data cache. Nothing here should ever be
- * able to fail a request, so every operation is wrapped: a Redis outage
- * degrades to a cache miss, never a 500.
- *
- * This sits *in front of* the Next.js `revalidate` tier rather than replacing
- * it. Redis is shared across instances and survives redeploys; Next's data
- * cache is per-instance and cleared on deploy.
- */
+/** Distributed cache boundary (Upstash Redis). */
 
 const url = process.env.UPSTASH_REDIS_REST_URL;
 const token = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -50,15 +37,7 @@ export async function cacheSet<T>(
   }
 }
 
-/**
- * Stable, collision-resistant key fragment for a query + variables pair.
- *
- * Two FNV-1a passes with different offset bases, concatenated to 64 bits. Not
- * cryptographic — it only needs to be deterministic across instances and cheap.
- * 64 bits rather than 32 because a collision here would serve one query's
- * response to a different query, and 32 bits is only ~4B slots (birthday
- * collisions become plausible in the thousands of keys).
- */
+/** Stable, collision-resistant key fragment for a query + variables pair. */
 export function hashKey(input: string): string {
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193;
