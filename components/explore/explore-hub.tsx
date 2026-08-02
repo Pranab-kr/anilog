@@ -25,7 +25,11 @@ import { DURATION, SPRING_MARKER, SPRING_PRESS } from "@/lib/motion";
 import { ExploreSearch } from "@/components/explore/explore-search";
 import { SeasonBrowser } from "@/components/explore/season-browser";
 import { AiringCalendar } from "@/components/explore/airing-calendar";
-import { ListBrowser, type ListSort } from "@/components/explore/list-browser";
+import {
+  LIST_SORT_OPTIONS,
+  ListBrowser,
+  type ListSort,
+} from "@/components/explore/list-browser";
 import {
   getTopMedia,
   getAiringAnime,
@@ -112,9 +116,15 @@ export function ExploreHub() {
   const shouldReduceMotion = useReducedMotion();
   const searchParams = useSearchParams();
   const requestedSection = searchParams.get("section");
+  const requestedSort = searchParams.get("sort");
   const initialSection = NAV_SECTIONS.some((s) => s.id === requestedSection)
     ? (requestedSection as SectionId)
     : null;
+  const initialSort = LIST_SORT_OPTIONS.some(
+    (option) => option.value === requestedSort,
+  )
+    ? (requestedSort as ListSort)
+    : undefined;
   // null = mobile hub grid, anything else = content view
   const [active, setActive] = useState<SectionId | null>(initialSection);
   // Desktop always defaults to showing search if nothing is active
@@ -242,7 +252,14 @@ export function ExploreHub() {
       case "anime-top100":
         return <ListBrowser title="Top 100 Anime" fetchFn={fetchTopAnime} defaultSort="SCORE_DESC" />;
       case "anime-popular":
-        return <ListBrowser title="Most Popular Anime" fetchFn={fetchPopularAnime} defaultSort="POPULARITY_DESC" />;
+        return (
+          <ListBrowser
+            title="Most Popular Anime"
+            fetchFn={fetchPopularAnime}
+            defaultSort="POPULARITY_DESC"
+            initialSort={initialSort}
+          />
+        );
       case "anime-upcoming":
         return <ListBrowser title="Upcoming Anime" fetchFn={fetchUpcomingAnime} defaultSort="POPULARITY_DESC" />;
       case "anime-airing":
@@ -262,7 +279,15 @@ export function ExploreHub() {
       case "manga-top100":
         return <ListBrowser title="Top 100 Manga" mediaType="manga" fetchFn={fetchTopManga} defaultSort="SCORE_DESC" />;
       case "manga-popular":
-        return <ListBrowser title="Most Popular Manga" mediaType="manga" fetchFn={fetchPopularManga} defaultSort="POPULARITY_DESC" />;
+        return (
+          <ListBrowser
+            title="Most Popular Manga"
+            mediaType="manga"
+            fetchFn={fetchPopularManga}
+            defaultSort="POPULARITY_DESC"
+            initialSort={initialSort}
+          />
+        );
       case "manga-upcoming":
         return <ListBrowser title="Upcoming Manga" mediaType="manga" fetchFn={fetchUpcomingManga} defaultSort="POPULARITY_DESC" />;
       case "manga-publishing":

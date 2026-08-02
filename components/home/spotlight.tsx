@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Pencil, Play, Plus, Star } from "lucide-react";
@@ -29,27 +29,51 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
   const [index, setIndex] = useState(0);
   const [interacting, setInteracting] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  /* Bumped whenever the carousel resumes, purely so the countdown and the bar restart as one   see release below. */
-  const [cycle, setCycle] = useState(0);
+  const remainingMs = useRef(ADVANCE_MS);
+  const startedAt = useRef<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const count = items.length;
 
   /* Rotation stops while the dialog is open. */
   const paused = interacting || addOpen;
 
-  /* The carousel's clock. */
+  /* Pause and resume from the elapsed dwell time. */
   useEffect(() => {
     if (paused || count < 2) return;
-    const id = setTimeout(() => {
-      setIndex((current) => (current + 1) % count);
-    }, ADVANCE_MS);
-    return () => clearTimeout(id);
-  }, [index, cycle, paused, count]);
 
-  /* Releasing a pause restarts the cycle rather than continuing it. */
-  const release = () => {
-    setInteracting(false);
-    setCycle((c) => c + 1);
+    startedAt.current = performance.now();
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      startedAt.current = null;
+      remainingMs.current = ADVANCE_MS;
+      setIndex((current) => (current + 1) % count);
+    }, remainingMs.current);
+
+    return () => {
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
+      if (startedAt.current !== null) {
+        const elapsed = performance.now() - startedAt.current;
+        remainingMs.current = Math.max(0, remainingMs.current - elapsed);
+        startedAt.current = null;
+      }
+    };
+  }, [index, paused, count]);
+
+  const release = () => setInteracting(false);
+
+  const showSlide = (nextIndex: number) => {
+    if (nextIndex === index) return;
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    startedAt.current = null;
+    remainingMs.current = ADVANCE_MS;
+    setIndex(nextIndex);
   };
 
   if (count === 0) return null;
@@ -69,12 +93,6 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
     item.seasonYear ? String(item.seasonYear) : null,
   ].filter(Boolean) as string[];
 
-  /* Hover-pause is scoped to the interactive clusters   the actions row and the pips   rather than put on the whole sec. */
-  const hoverPause = {
-    onMouseEnter: () => setInteracting(true),
-    onMouseLeave: release,
-  };
-
   /* Only three backdrops are mounted at a time. */
   const isMounted = (i: number) =>
     i === index || i === (index + 1) % count || i === (index - 1 + count) % count;
@@ -91,6 +109,8 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
         /* A static aria-label, not aria-labelledby pointing at the title. */
         aria-label="Trending spotlight"
         aria-roledescription="carousel"
+        onMouseEnter={() => setInteracting(true)}
+        onMouseLeave={release}
         onFocusCapture={(event) => {
           /* Keyboard focus pauses; a mouse click doesn't. */
           const target = event.target as HTMLElement | null;
@@ -230,10 +250,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                   )}
                 </div>
 
-                <div
-                  {...hoverPause}
-                  className="mt-6 flex flex-wrap items-center gap-2.5"
-                >
+                <div className="mt-6 flex flex-wrap items-center gap-2.5">
                   {/* One dialog serves both states   AddMediaModal looks the entry up by prefillAnilistId and switches itself to edit mo. */}
                   <Button size="lg" onClick={() => setAddOpen(true)}>
                     {inLibrary ? <Pencil /> : <Plus />}
@@ -241,7 +258,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                   </Button>
                   {/* buttonVariants on a Link rather than <Button render>: Base UI's Button renders a native <button> unless told otherw. */}
                   <Link
-                    href="/explore?section=anime-popular"
+                    href="/explore?section=anime-popular&sort=TRENDING_DESC"
                     className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
                   >
                     <Play />
@@ -255,15 +272,12 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
 
         {/* Indicators. */}
         {count > 1 && (
-          <div
-            {...hoverPause}
-            className="absolute bottom-5 right-5 z-20 flex items-center gap-1 sm:bottom-6 sm:right-6"
-          >
+          <div className="absolute bottom-5 right-5 z-20 flex items-center gap-1 sm:bottom-6 sm:right-6">
             {items.map((entry, i) => (
               <button
                 key={entry.id}
                 type="button"
-                onClick={() => setIndex(i)}
+                onClick={() => showSlide(i)}
                 aria-label={`Show ${titleOf(entry)}`}
                 aria-current={i === index ? "true" : undefined}
                 /* The hit area is the padded button; the visible pip is the
@@ -281,8 +295,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                 >
                   {i === index && (
                     <span
-                      /* Keyed on the cycle as well as the slide, so a resume restarts the fill from empty in step with the timer that was a. */
-                      key={`${index}-${cycle}`}
+                      key={index}
                       data-paused={paused}
                       style={{ animationDuration: `${ADVANCE_MS}ms` }}
                       className="spotlight-tick block h-full w-full rounded-full bg-primary"
@@ -297,11 +310,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
 
       <AddMediaModal
         open={addOpen}
-        /* Closing the dialog resumes, so it takes the same restart path as a mouse leaving the controls   otherwise the bar w. */
-        onOpenChange={(open) => {
-          setAddOpen(open);
-          if (!open) setCycle((c) => c + 1);
-        }}
+        onOpenChange={setAddOpen}
         defaultType={item.type === "MANGA" ? "manga" : "anime"}
         prefillAnilistId={item.id}
         prefillTitle={title}

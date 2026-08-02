@@ -664,8 +664,7 @@ html.lenis-scrolling .hover-idle-while-scrolling > * {
   animation: spotlight-advance 7s linear forwards;
 }
 
-/* Set while the pointer is over the hero's controls, or a dialog opened from it
-   is up — freezes the bar to match the timer that was just cleared. */
+/* Set while the spotlight is hovered, focused, or its dialog is open. */
 .spotlight-tick[data-paused="true"] {
   animation-play-state: paused;
 }

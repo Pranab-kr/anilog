@@ -266,7 +266,7 @@ export function ExploreMediaCard({
       </div>
 
       {/* Info */}
-      <div className="flex min-h-[54px] flex-col justify-start p-2.5">
+      <div className="flex h-[76px] flex-col justify-start p-2.5">
         <div className="flex min-w-0 items-start gap-1.5">
           {userStatus && (
             <span

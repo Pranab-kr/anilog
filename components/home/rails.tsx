@@ -29,7 +29,11 @@ export function seasonLabel(season: Season, year: number) {
   return `${season.charAt(0)}${season.slice(1).toLowerCase()} ${year}`;
 }
 
-const exploreHref = (section: string) => `/explore?section=${section}`;
+const exploreHref = (section: string, sort?: string) => {
+  const params = new URLSearchParams({ section });
+  if (sort) params.set("sort", sort);
+  return `/explore?${params.toString()}`;
+};
 
 /** Renders a rail from a settled action result, or nothing if it failed/empty. */
 function renderRail(
@@ -40,6 +44,7 @@ function renderRail(
   }: { eyebrow: string; title: string; meta?: string },
   result: { data?: ExploreMediaItem[] },
   section: string,
+  sort?: string,
 ) {
   return (
     <MediaRail
@@ -47,7 +52,7 @@ function renderRail(
       title={title}
       meta={meta}
       items={result.data ?? []}
-      seeAllHref={exploreHref(section)}
+      seeAllHref={exploreHref(section, sort)}
     />
   );
 }
@@ -122,6 +127,7 @@ export async function TrendingAnimeRail() {
     { eyebrow: "Anime", title: "Trending now" },
     result,
     "anime-popular",
+    "TRENDING_DESC",
   );
 }
 
@@ -131,6 +137,7 @@ export async function TrendingMangaRail() {
     { eyebrow: "Manga", title: "Trending now" },
     result,
     "manga-popular",
+    "TRENDING_DESC",
   );
 }
 

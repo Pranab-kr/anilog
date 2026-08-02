@@ -37,6 +37,8 @@ interface ListBrowserProps {
   mediaType?: "anime" | "manga";
   /** Omit to hide the sort control for lists whose order is intrinsic. */
   defaultSort?: ListSort;
+  /** Allows deep links to open a sortable list with a specific sort selected. */
+  initialSort?: ListSort;
 }
 
 export function ListBrowser({
@@ -44,6 +46,7 @@ export function ListBrowser({
   fetchFn,
   mediaType = "anime",
   defaultSort,
+  initialSort,
 }: ListBrowserProps) {
   const [items, setItems] = useState<ExploreMediaItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -51,7 +54,9 @@ export function ListBrowser({
   const [hasNextPage, setHasNextPage] = useState(false);
   const [page, setPage] = useState(1);
   const [selectedItem, setSelectedItem] = useState<ExploreMediaItem | null>(null);
-  const [sort, setSort] = useState<ListSort | undefined>(defaultSort);
+  const [sort, setSort] = useState<ListSort | undefined>(
+    initialSort ?? defaultSort,
+  );
   const [sortOpen, setSortOpen] = useState(false);
 
   const fetchData = useCallback(

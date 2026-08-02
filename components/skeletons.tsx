@@ -8,9 +8,12 @@ export function MediaCardSkeleton() {
   return (
     <div className="overflow-hidden rounded-xl bg-card shadow-rest">
       <Skeleton className="aspect-[2/3] w-full rounded-none" />
-      <div className="space-y-1.5 p-2.5">
-        <Skeleton className="h-2.5 w-full" />
-        <Skeleton className="h-2.5 w-2/3" />
+      <div className="h-[76px] p-2.5">
+        <div className="space-y-1.5">
+          <Skeleton className="h-2.5 w-full" />
+          <Skeleton className="h-2.5 w-2/3" />
+        </div>
+        <Skeleton className="mt-2 h-3.5 w-12" />
       </div>
     </div>
   );
@@ -83,10 +86,18 @@ export function MediaRailSkeleton() {
       </div>
       <div className="flex gap-3 overflow-hidden sm:gap-4">
         {Array.from({ length: 7 }).map((_, i) => (
-          <div key={i} className="w-[124px] shrink-0 space-y-2 sm:w-[158px]">
-            <Skeleton className="aspect-[2/3] w-full rounded-xl" />
-            <Skeleton className="h-2.5 w-full" />
-            <Skeleton className="h-2.5 w-2/3" />
+          <div
+            key={i}
+            className="w-[124px] shrink-0 overflow-hidden rounded-xl bg-card shadow-rest sm:w-[158px]"
+          >
+            <Skeleton className="aspect-[2/3] w-full rounded-none" />
+            <div className="h-[76px] p-2.5">
+              <div className="space-y-1.5">
+                <Skeleton className="h-2.5 w-full" />
+                <Skeleton className="h-2.5 w-2/3" />
+              </div>
+              <Skeleton className="mt-2 h-3.5 w-12" />
+            </div>
           </div>
         ))}
       </div>
