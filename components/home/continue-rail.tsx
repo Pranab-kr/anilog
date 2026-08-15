@@ -54,7 +54,7 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
                     fill
                     sizes="168px"
                     unoptimized
-                    className="object-cover transform-gpu transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover/item:scale-[1.03]"
+                    className="object-cover transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover/item:scale-[1.03] group-hover/item:transform-gpu"
                   />
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center text-2xl text-muted-foreground">

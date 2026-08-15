@@ -650,9 +650,35 @@
   position: relative;
 }
 
-/* Hover is suppressed while the page is scrolling. */
+/* Hover is suppressed while the page is scrolling.
+
+   The pointer sits still, but the content travels under it, so the browser
+   re-hit-tests every frame and :hover would otherwise walk from one card to the
+   next — which is why scrolling stutters over a rail and not over empty space.
+   pointer-events stops the walk. Verified: mid-scroll the html element carries
+   `lenis lenis-scrolling lenis-smooth`, the cards compute pointer-events: none,
+   and nothing matches :hover.
+
+   transition: none is the other half, and the half that was missing. Losing
+   hover is itself a state change, so suppressing it doesn't cost nothing — it
+   runs every hovered card's full exit: a three-layer blurred box-shadow
+   interpolating (a repaint per frame, and the most expensive property here), a
+   400ms poster zoom unwinding, the scrim and the action bar fading out. That
+   whole burst lands on the first frames of the scroll, and it repeats in
+   reverse when the page settles and hover comes back. Snap those states while
+   scrolling — nobody is looking at the card the pointer just left — and let
+   them animate normally once the page is still. */
 html.lenis-scrolling .hover-idle-while-scrolling > * {
   pointer-events: none;
+}
+
+/* motion-idle-while-scrolling is the transition half on its own, for surfaces
+   that still want to be clickable while the page settles. */
+html.lenis-scrolling .hover-idle-while-scrolling,
+html.lenis-scrolling .hover-idle-while-scrolling *,
+html.lenis-scrolling .motion-idle-while-scrolling,
+html.lenis-scrolling .motion-idle-while-scrolling * {
+  transition: none;
 }
 
 /* Lenis's own stylesheet sets `overscroll-behavior: contain` on

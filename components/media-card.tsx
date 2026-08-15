@@ -112,7 +112,7 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
                 alt={title}
                 fill
                 sizes="(max-width: 639px) 112px, (min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-                className="object-cover transform-gpu transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03]"
+                className="object-cover transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03] group-hover:transform-gpu"
               />
             ) : (
               <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">

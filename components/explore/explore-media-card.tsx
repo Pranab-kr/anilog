@@ -178,8 +178,8 @@ export function ExploreMediaCard({
             alt={title}
             fill
             sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 15vw"
-            /* transform-gpu keeps the zoom on its own compositor layer — without it the scale repaints the poster through the card's rounded clip every frame, which is what made a full grid feel sluggish. */
-            className="object-cover transform-gpu transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03]"
+            /* transform-gpu on hover only. It does keep the zoom on its own compositor layer, but at rest it promoted every poster on the page — 140 of them across the home rails — each one then needing a rounded-corner mask from the card's clip. Promote the poster that is actually animating. */
+            className="object-cover transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03] group-hover:transform-gpu"
             unoptimized
           />
         ) : (
@@ -230,7 +230,7 @@ export function ExploreMediaCard({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-0 transition-opacity duration-200 ease-[var(--ease-out-soft)] group-hover:opacity-100 md:block"
         />
-        <div className="absolute inset-x-0 bottom-0 z-20 hidden translate-y-1 transform-gpu gap-1 p-1.5 opacity-0 transition-[opacity,translate] duration-200 ease-[var(--ease-out-soft)] group-hover:translate-y-0 group-hover:opacity-100 md:flex">
+        <div className="absolute inset-x-0 bottom-0 z-20 hidden translate-y-1 gap-1 p-1.5 opacity-0 transition-[opacity,translate] duration-200 ease-[var(--ease-out-soft)] group-hover:translate-y-0 group-hover:opacity-100 group-hover:transform-gpu md:flex">
           <QuickAction
             label="Set to Watching"
             active={userStatus === "watching"}

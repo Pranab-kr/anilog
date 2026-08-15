@@ -173,7 +173,7 @@ export function AiringCalendar() {
                       alt={title}
                       fill
                       sizes="15vw"
-                      className="object-cover transform-gpu transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03]"
+                      className="object-cover transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03] group-hover:transform-gpu"
                       unoptimized
                     />
                   ) : (

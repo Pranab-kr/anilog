@@ -97,7 +97,8 @@ export function ExploreMediaGrid({
     <div className="space-y-4">
       <div
         ref={gridRef}
-        className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3"
+        /* Same story as the home rails: scrolling drags 40-odd cards under a stationary cursor, so their hover transitions have to go quiet for the duration. Transitions only here — the grid stays clickable while the page settles. */
+        className="motion-idle-while-scrolling grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3"
       >
         <AnimatePresence mode="popLayout" initial={false}>
           {items.map((item) => (
