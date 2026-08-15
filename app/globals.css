@@ -99,9 +99,11 @@
      the card reads as a flat patch of tint.
 
      shadow-lift is the hover state for a card: rest with the rim brightened and
-     the drop opened a little, roughly a third of the way to raised. A card that
-     is still in the page's plane shouldn't jump the whole ramp — shadow-raised
-     is for things that genuinely float above it, like the rail arrow pills. */
+     the drop opened, most of the way to raised but not all of it. On the dark
+     themes it's the ring and the rim that carry the change — a black drop over a
+     near-black shell barely registers — so those move proportionally further up
+     the ramp than the blur does. shadow-raised stays for things that genuinely
+     float above the page, like the rail arrow pills. */
   --shadow-minimal: var(--card-shadow);
   --shadow-rest: var(--elevation-rest);
   --shadow-lift: var(--elevation-lift);
@@ -143,7 +145,7 @@
     0 1px 2px -1px rgb(16 20 24 / 0.08), 0 3px 8px -3px rgb(16 20 24 / 0.07),
     0 0 0 1px rgb(16 20 24 / 0.055);
   --elevation-lift:
-    0 1px 3px -1px rgb(16 20 24 / 0.09), 0 5px 12px -5px rgb(16 20 24 / 0.09),
+    0 2px 4px -2px rgb(16 20 24 / 0.095), 0 8px 18px -7px rgb(16 20 24 / 0.115),
     0 0 0 1px rgb(16 20 24 / 0.065);
   --elevation-raised:
     0 2px 4px -2px rgb(16 20 24 / 0.1), 0 10px 24px -8px rgb(16 20 24 / 0.14),
@@ -507,9 +509,9 @@
     0 1px 2px -1px rgb(0 0 0 / 0.55), 0 3px 10px -4px rgb(0 0 0 / 0.45),
     0 0 0 1px rgb(255 255 255 / 0.07);
   --elevation-lift:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.07),
-    0 1px 3px -1px rgb(0 0 0 / 0.55), 0 5px 14px -6px rgb(0 0 0 / 0.5),
-    0 0 0 1px rgb(255 255 255 / 0.085);
+    inset 0 1px 0 0 rgb(255 255 255 / 0.075),
+    0 2px 4px -2px rgb(0 0 0 / 0.58), 0 8px 20px -8px rgb(0 0 0 / 0.55),
+    0 0 0 1px rgb(255 255 255 / 0.095);
   --elevation-raised:
     inset 0 1px 0 0 rgb(255 255 255 / 0.08),
     0 2px 4px -2px rgb(0 0 0 / 0.6), 0 12px 28px -10px rgb(0 0 0 / 0.6),
