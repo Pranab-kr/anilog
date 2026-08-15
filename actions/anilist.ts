@@ -13,9 +13,7 @@ import {
 } from "@/lib/anilist/oauth";
 import type { AniListViewer, AniListSearchResult } from "@/lib/anilist/types";
 
-/* ------------------------------------------------------------------
-   Types
-   ------------------------------------------------------------------ */
+// Types
 
 export interface AniListConnection {
   connected: boolean;
@@ -23,9 +21,7 @@ export interface AniListConnection {
   anilistUserId: number | null;
 }
 
-/* ------------------------------------------------------------------
-   Helpers
-   ------------------------------------------------------------------ */
+// Helpers
 
 async function getCurrentUser() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -43,9 +39,7 @@ async function getAnilistAccountRow() {
   return row;
 }
 
-/* ------------------------------------------------------------------
-   Actions
-   ------------------------------------------------------------------ */
+// Actions
 
 /** Check whether AniList credentials are configured in env. */
 export async function checkAniListConfigured(): Promise<boolean> {

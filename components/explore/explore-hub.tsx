@@ -39,9 +39,7 @@ import {
   getUpcomingManga,
 } from "@/actions/explore";
 
-/* ================================================================
-   Section definitions
-   ================================================================ */
+// Section definitions
 
 type SectionId =
   | "search"
@@ -108,9 +106,7 @@ const fetchUpcomingManga = (page: number, perPage: number, sort?: ListSort) =>
 const fetchPublishingManga = (page: number, perPage: number, sort?: ListSort) =>
   getPublishingManga(page, perPage, sort);
 
-/* ================================================================
-   Main hub
-   ================================================================ */
+// Main hub
 
 export function ExploreHub() {
   const shouldReduceMotion = useReducedMotion();

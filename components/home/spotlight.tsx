@@ -187,13 +187,10 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                 duration: shouldReduceMotion ? 0 : DURATION.slow,
                 ease: EASE_SOFT,
               }}
-              /* `pb-14` on phones keeps the actions clear of the pips pinned to
-                 the bottom-right; there's width for both from `sm` up. */
+/* `pb-14` on phones keeps the actions clear of the pips pinned to the bottom-right; there's width for both from `sm` up. */
               className="col-start-1 row-start-1 flex items-end gap-6 p-5 pb-14 sm:p-7"
             >
-              {/* The poster is the depth cue — it's the only element that casts
-                  a shadow onto the artwork behind it. Hidden on phones, where
-                  the column is too narrow to give both it and the text room. */}
+              {/* The poster is the depth cue — it's the only element that casts a shadow onto the artwork behind it. Hidden on phones, where the column is too narrow to give both it and the text room. */}
               {cover && (
                 <div className="relative hidden aspect-[2/3] w-[8.5rem] shrink-0 overflow-hidden rounded-xl shadow-raised sm:block">
                   <Image
@@ -280,9 +277,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                 onClick={() => showSlide(i)}
                 aria-label={`Show ${titleOf(entry)}`}
                 aria-current={i === index ? "true" : undefined}
-                /* The hit area is the padded button; the visible pip is the
-                   4px-tall span inside it, which on its own would be well under
-                   any reasonable touch target. */
+                /* The hit area is the padded button; the visible pip is the 4px-tall span inside it, which on its own would be well under any reasonable touch target. */
                 className="focus-ring group/pip rounded-sm px-0.5 py-2.5"
               >
                 <span

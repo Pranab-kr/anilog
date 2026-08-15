@@ -13,9 +13,7 @@ import {
 import { relations } from "drizzle-orm";
 import { user } from "./auth-schema";
 
-/* ===========================
-   ENUMS
-=========================== */
+// ENUMS
 
 // Media type // NOTE: manhwa was merged into manga (manhwa is just manga of Korean origin on // AniList too).
 export const mediaTypeEnum = pgEnum("media_type", ["anime", "manga"]);
@@ -50,9 +48,7 @@ export const importJobSourceEnum = pgEnum("import_job_source", [
   "public",
 ]);
 
-/* ===========================
-   MEDIA TABLE
-=========================== */
+// MEDIA TABLE
 
 export const media = pgTable("media", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -148,9 +144,7 @@ export const anilistImportJob = pgTable(
   ],
 );
 
-/* ===========================
-   ANILIST ACCOUNT TABLE
-=========================== */
+// ANILIST ACCOUNT TABLE
 // Stores the per-user AniList OAuth connection.
 export const anilistAccount = pgTable(
   "anilist_account",
@@ -185,9 +179,7 @@ export const anilistAccount = pgTable(
   ],
 );
 
-/* ===========================
-   RELATIONS
-=========================== */
+// RELATIONS
 
 export const mediaRelations = relations(media, ({ one }) => ({
   user: one(user, {

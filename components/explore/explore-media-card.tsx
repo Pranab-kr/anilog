@@ -56,8 +56,7 @@ function QuickAction({
       }}
       className={cn(
         "focus-ring-inset flex h-7 flex-1 items-center justify-center rounded-md text-white",
-        /* `scale`, not `transform` — Tailwind v4 emits scale-* as the `scale`
-           property, so an arbitrary list naming `transform` never covers it. */
+        /* `scale`, not `transform` — Tailwind v4 emits scale-* as the `scale` property, so an arbitrary list naming `transform` never covers it. */
         "bg-white/15 transition-[background-color,color,scale] duration-150 ease-[var(--ease-out-snap)]",
         "hover:bg-white/28 active:scale-90 disabled:opacity-50",
         active && activeClassName,
@@ -79,10 +78,7 @@ export function ExploreMediaCard({
   const title = item.title.english ?? item.title.romaji ?? "Unknown";
   const score = item.averageScore ? Math.round(item.averageScore) : null;
   const cover = item.coverImage.extraLarge ?? item.coverImage.large;
-  /* The grid renders posters at ~180px, but `unoptimized` means Next serves the
-     source as-is and `sizes` does nothing — so extraLarge made every card decode
-     a ~460px image and hand the compositor 4x the texture it needs. Store the
-     big one, render the small one. */
+  /* The grid renders posters at ~180px, but `unoptimized` means Next serves the source as-is and `sizes` does nothing — so extraLarge made every card decode a ~460px image and hand the compositor 4x the texture it needs. Store the big one, render the small one. */
   const thumb = item.coverImage.large ?? item.coverImage.extraLarge;
   const isAnime = item.type === "ANIME";
   const airedYear = item.seasonYear ?? item.startDate?.year;
@@ -182,9 +178,7 @@ export function ExploreMediaCard({
             alt={title}
             fill
             sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 15vw"
-            /* transform-gpu keeps the zoom on its own compositor layer — without
-               it the scale repaints the poster through the card's rounded clip
-               every frame, which is what made a full grid feel sluggish. */
+            /* transform-gpu keeps the zoom on its own compositor layer — without it the scale repaints the poster through the card's rounded clip every frame, which is what made a full grid feel sluggish. */
             className="object-cover transform-gpu transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03]"
             unoptimized
           />
@@ -231,8 +225,7 @@ export function ExploreMediaCard({
           {userStatus ? <Pencil className="size-3.5" /> : <Plus className="size-4" />}
         </button>
 
-        {/* Hover actions. The scrim and the bar share one duration and one
-            curve so they read as a single element arriving, not two. */}
+        {/* Hover actions. The scrim and the bar share one duration and one curve so they read as a single element arriving, not two. */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-0 transition-opacity duration-200 ease-[var(--ease-out-soft)] group-hover:opacity-100 md:block"

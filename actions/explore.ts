@@ -17,9 +17,7 @@ function bucketedNow(bucketSeconds: number): number {
   return Math.floor(now / bucketSeconds) * bucketSeconds;
 }
 
-/* ================================================================
-   TYPES
-   ================================================================ */
+// TYPES
 
 export interface ExploreMediaItem {
   id: number;
@@ -66,9 +64,7 @@ type SortOption =
   | "START_DATE_DESC"
   | "END_DATE";
 
-/* ================================================================
-   MEDIA FRAGMENT
-   ================================================================ */
+// MEDIA FRAGMENT
 
 const EXPLORE_MEDIA_FRAGMENT = `
   id
@@ -90,9 +86,7 @@ const EXPLORE_MEDIA_FRAGMENT = `
   endDate { year month day }
 `;
 
-/* ================================================================
-   ACTIONS
-   ================================================================ */
+// ACTIONS
 
 export async function getSeasonalAnime(
   season: "WINTER" | "SPRING" | "SUMMER" | "FALL",

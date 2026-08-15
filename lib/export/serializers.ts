@@ -52,7 +52,7 @@ export function buildExportPayload(
   };
 }
 
-/* ── JSON ───────────────────────────────────────────────────────────────── */
+// JSON
 
 function toJSON(
   entries: ExportEntry[],
@@ -71,7 +71,7 @@ function toJSON(
   );
 }
 
-/* ── CSV ────────────────────────────────────────────────────────────────── */
+// CSV
 
 const CSV_COLUMNS: { header: string; get: (e: ExportEntry) => unknown }[] = [
   { header: "title", get: (e) => e.title },
@@ -106,7 +106,7 @@ function toCSV(entries: ExportEntry[]): string {
   return rows.join("\r\n");
 }
 
-/* ── MAL-compatible XML ─────────────────────────────────────────────────── */
+// MAL-compatible XML
 
 const MAL_ANIME_STATUS: Record<MediaStatus, string> = {
   watching: "Watching",

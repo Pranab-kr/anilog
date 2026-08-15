@@ -752,8 +752,7 @@ export function AddMediaModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100dvh-1rem)] gap-0 overflow-hidden p-0 sm:max-w-[540px]">
-        {/* key=String(open) remounts ModalContent fresh every time modal opens,
-            giving us clean state without setState-in-effect */}
+        {/* key=String(open) remounts ModalContent fresh every time modal opens, giving us clean state without setState-in-effect */}
         <ModalContent
           key={String(open)}
           defaultType={defaultType}

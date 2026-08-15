@@ -1,8 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* Required by Lenis — sets html/body height and the scroll-lock behavior it
-   toggles via classes. Without it smooth scrolling silently does nothing. */
+/* Required by Lenis — sets html/body height and the scroll-lock behavior it toggles via classes. Without it smooth scrolling silently does nothing. */
 @import "lenis/dist/lenis.css";
 
 @custom-variant dark (&:where(.dark, .dark *, .catppuccin, .catppuccin *, .tokyo-night, .tokyo-night *, .dracula, .dracula *, .nord, .nord *, .kanagawa, .kanagawa *, .rose-pine, .rose-pine *, .everforest, .everforest *, .gruvbox, .gruvbox *));
@@ -92,8 +91,7 @@
   --text-hero--font-weight: 600;
 
   /* ─── Elevation ramp ─── --shadow-minimal was the app's only depth token, so every surface was either flat or that on. */
-  /* shadow-hairline is shadow-minimal with the blur layers zeroed out: same
-     layer count, so box-shadow interpolates cleanly between the two. */
+  /* shadow-hairline is shadow-minimal with the blur layers zeroed out: same layer count, so box-shadow interpolates cleanly between the two. */
   --shadow-hairline: var(--card-hairline);
   --shadow-minimal: var(--card-shadow);
   --shadow-rest: var(--elevation-rest);
@@ -224,8 +222,7 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.552 0.016 285.938);
 
-  /* Lifted and desaturated relative to light — a dark surface needs a brighter
-     hue to carry the same weight, and high chroma vibrates against it. */
+  /* Lifted and desaturated relative to light — a dark surface needs a brighter hue to carry the same weight, and high chroma vibrates against it. */
   --status-watching: oklch(0.72 0.14 252);
   --status-rewatching: oklch(0.74 0.15 303);
   --status-completed: oklch(0.75 0.14 155);

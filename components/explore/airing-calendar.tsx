@@ -119,8 +119,7 @@ export function AiringCalendar() {
                 selectedDay === i
                   ? "bg-primary text-primary-foreground shadow-[0_1px_2px_-1px_rgb(0_0_0/0.28)]"
                   : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
-                /* Today, when it isn't the selected day, keeps a primary ring
-                   so the week still has an anchor after you navigate away. */
+                /* Today, when it isn't the selected day, keeps a primary ring so the week still has an anchor after you navigate away. */
                 isToday && selectedDay !== i && "ring-1 ring-primary/45",
               )}
             >
