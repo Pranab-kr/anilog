@@ -91,8 +91,12 @@
   --text-hero--font-weight: 600;
 
   /* ─── Elevation ramp ─── --shadow-minimal was the app's only depth token, so every surface was either flat or that on. */
-  /* shadow-hairline is shadow-minimal with the blur layers zeroed out: same layer count, so box-shadow interpolates cleanly between the two. */
-  --shadow-hairline: var(--card-hairline);
+  /* shadow-rest is what a surface that owns its own edge looks like at rest: a
+     lit top rim, a short drop, and a 1px ring. Every step of the ramp is built
+     from the same layers in the same order, so a rest → raised hover
+     interpolates layer for layer instead of snapping. Don't rest a surface on a
+     ring-only shadow — the rim and the drop are what separate a card from the
+     shell, and without them the card reads as a flat patch of tint. */
   --shadow-minimal: var(--card-shadow);
   --shadow-rest: var(--elevation-rest);
   --shadow-raised: var(--elevation-raised);
@@ -127,9 +131,6 @@
   --card-shadow:
     0px 2px 3px -1px rgba(0, 0, 0, 0.1), 0px 1px 0px rgba(25, 28, 33, 0.02),
     0px 0px 0px 1px rgba(25, 28, 33, 0.08);
-  --card-hairline:
-    0px 2px 3px -1px rgba(0, 0, 0, 0), 0px 1px 0px rgba(25, 28, 33, 0),
-    0px 0px 0px 1px rgba(25, 28, 33, 0.07);
 
   /* Light elevation: layered neutral shadows plus a hairline ring. */
   --elevation-rest:
@@ -490,9 +491,6 @@
   --card-shadow:
     0px 2px 6px -1px rgba(0, 0, 0, 0.5), 0px 1px 0px rgba(0, 0, 0, 0.2),
     0px 0px 0px 1px rgba(255, 255, 255, 0.08);
-  --card-hairline:
-    0px 2px 6px -1px rgba(0, 0, 0, 0), 0px 1px 0px rgba(0, 0, 0, 0),
-    0px 0px 0px 1px rgba(255, 255, 255, 0.07);
 
   /* Dark elevation. */
   --elevation-rest:

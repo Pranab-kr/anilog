@@ -186,7 +186,7 @@ export function ExploreHub() {
           onClick={() => setActive(section.id)}
           whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
           transition={SPRING_PRESS}
-          className="focus-ring group flex items-center justify-between gap-2 rounded-xl bg-card px-3 py-3 text-left text-body font-medium shadow-hairline transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-minimal focus-visible:shadow-minimal active:shadow-none"
+          className="focus-ring group flex items-center justify-between gap-2 rounded-xl bg-card px-3 py-3 text-left text-body font-medium shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-raised focus-visible:shadow-raised active:shadow-none"
         >
           <span className="flex min-w-0 items-center gap-2.5">
             {/* The icon gets its own tinted tile. */}
@@ -215,7 +215,7 @@ export function ExploreHub() {
           onClick={() => setActive("search")}
           whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
           transition={SPRING_PRESS}
-          className="focus-ring flex w-full items-center gap-3 rounded-xl bg-card px-4 py-3.5 text-left text-body text-muted-foreground shadow-hairline transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-minimal focus-visible:shadow-minimal active:shadow-none"
+          className="focus-ring flex w-full items-center gap-3 rounded-xl bg-card px-4 py-3.5 text-left text-body text-muted-foreground shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-raised focus-visible:shadow-raised active:shadow-none"
         >
           <Search className="size-4 shrink-0" />
           <span>Anime, manga, and more…</span>
