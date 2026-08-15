@@ -154,9 +154,9 @@ export function ExploreMediaCard({
     <motion.div
       className={cn(
         "focus-ring-inset group relative cursor-pointer overflow-hidden rounded-xl bg-card",
-        /* hover:z-10 so the raised shadow spreads over the neighbouring cards
+        /* hover:z-10 so the lift's drop spreads over the neighbouring cards
            instead of being painted over by the next one in the grid. */
-        "shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:z-10 hover:shadow-raised focus-visible:shadow-raised focus-within:shadow-raised",
+        "shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:z-10 hover:shadow-lift focus-visible:shadow-lift focus-within:shadow-lift",
         className,
       )}
       whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}

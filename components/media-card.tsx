@@ -103,7 +103,7 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
         transition={SPRING_GENTLE}
         className="h-full"
       >
-        <Card className="group h-full min-w-0 gap-0 border-none bg-card/60 py-0 hover:shadow-raised dark:bg-card/30">
+        <Card className="group h-full min-w-0 gap-0 border-none bg-card/60 py-0 hover:shadow-lift dark:bg-card/30">
           <CardContent className="flex min-h-[168px] p-0 sm:block sm:min-h-0">
           <div className="relative w-28 shrink-0 overflow-hidden bg-muted sm:aspect-[3/4] sm:w-full">
             {coverImage ? (

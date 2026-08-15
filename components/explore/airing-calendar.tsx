@@ -164,7 +164,7 @@ export function AiringCalendar() {
               <div
                 key={item.id}
                 onClick={() => setSelectedItem(item)}
-                className="group relative cursor-pointer overflow-hidden rounded-xl bg-card shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:z-10 hover:shadow-raised focus-within:shadow-raised"
+                className="group relative cursor-pointer overflow-hidden rounded-xl bg-card shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:z-10 hover:shadow-lift focus-within:shadow-lift"
               >
                 <div className="relative aspect-[2/3] w-full overflow-hidden bg-muted">
                   {item.media.coverImage.large ? (

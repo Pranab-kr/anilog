@@ -46,7 +46,7 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
               key={item.id}
               className="group/item w-[136px] shrink-0 snap-start space-y-2 sm:w-[168px]"
             >
-              <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-muted shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] group-hover/item:shadow-raised group-focus-within/item:shadow-raised">
+              <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-muted shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] group-hover/item:shadow-lift group-focus-within/item:shadow-lift">
                 {item.coverImage ? (
                   <Image
                     src={item.coverImage}
