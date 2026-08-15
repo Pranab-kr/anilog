@@ -143,7 +143,7 @@ export function ExploreSearch() {
             onClick={() => handleFilter(f)}
             aria-pressed={filter === f}
             className={cn(
-              "focus-ring relative isolate inline-flex h-8 items-center overflow-hidden rounded-full border px-4 text-meta font-medium",
+              "focus-ring relative isolate inline-flex h-8 items-center rounded-full border px-4 text-meta font-medium",
               "transition-[border-color,color,background-color] duration-150 ease-[var(--ease-out-snap)]",
               filter === f
                 ? "border-transparent text-primary-foreground"

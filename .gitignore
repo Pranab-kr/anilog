@@ -46,6 +46,7 @@ AGENTS.md
 # local agent tooling and reference UI
 /.agent/
 /.agents/
+/.claude/
 /example-ui/
 /skills-lock.json
 /.zcode/

@@ -101,20 +101,39 @@ export function ExploreMediaGrid({
         className="motion-idle-while-scrolling grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3"
       >
         <AnimatePresence mode="popLayout" initial={false}>
-          {items.map((item) => (
+          {items.map((item, i) => (
             <motion.div
               key={item.id}
-              layout
+              /* No `layout` prop. It costs a measure pass per card per render —
+                 40-plus of them here — and buys nothing: cards never leave from
+                 the middle of this grid. A new search or page replaces the whole
+                 set, and Load more appends, which leaves earlier cards where
+                 they already are. popLayout takes the exiting cards out of flow
+                 so the incoming ones land in the right cells regardless. */
+              /* One transform string rather than the y/scale shorthands: the
+                 shorthands animate on the main thread, and this is the one place
+                 in the app where forty of them run at once. */
               initial={
-                shouldReduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }
+                shouldReduceMotion
+                  ? false
+                  : { opacity: 0, transform: "translateY(8px) scale(0.98)" }
               }
-              animate={{ opacity: 1, y: 0, scale: 1 }}
+              animate={{ opacity: 1, transform: "translateY(0px) scale(1)" }}
               exit={
                 shouldReduceMotion
                   ? { opacity: 0 }
-                  : { opacity: 0, y: -5, scale: 0.98 }
+                  : { opacity: 0, transform: "translateY(-5px) scale(0.98)" }
               }
-              transition={{ type: "spring", stiffness: 360, damping: 30 }}
+              transition={{
+                type: "spring",
+                stiffness: 360,
+                damping: 30,
+                /* A wave over the first row or so, then the rest together.
+                   Capped: a stagger long enough to notice is a stagger long
+                   enough to be waiting on, and these cards are clickable the
+                   moment they render. */
+                delay: shouldReduceMotion ? 0 : Math.min(i * 0.025, 0.2),
+              }}
             >
               <ExploreMediaCard item={item} onAddToList={onAddToList} />
             </motion.div>

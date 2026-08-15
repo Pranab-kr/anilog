@@ -137,7 +137,7 @@ export function ExploreHub() {
         onClick={() => setActive(section.id)}
         aria-pressed={isActive}
         className={cn(
-          "focus-ring relative isolate flex w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 py-2 text-left text-body font-medium",
+          "focus-ring relative isolate flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-body font-medium",
           "transition-colors duration-150 ease-[var(--ease-out-snap)]",
           isActive
             ? "text-foreground"

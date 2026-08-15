@@ -166,21 +166,27 @@ export function HeaderActions() {
 	}, [focusPageSearch, navigateToList, pathname, router]);
 
 	// Destination tabs live in the header from sm up only   on phones they // move to MobileNav's bottom bar, so this...
+	/* No overflow-hidden here. The marker below is what layoutId flies between
+	   destinations, and a clipping parent cuts that flight down to the
+	   destination's own box   the pill grows in place instead of travelling. The
+	   marker carries matching rounding of its own, so nothing needs clipping. */
 	const navItemClass = (active: boolean) =>
 		cn(
 			buttonVariants({ variant: "ghost" }),
-			"relative isolate h-8 min-w-8 gap-1.5 overflow-hidden px-2.5 text-muted-foreground hover:bg-transparent hover:text-foreground",
+			"relative isolate h-8 min-w-8 gap-1.5 px-2.5 text-muted-foreground hover:bg-transparent hover:text-foreground",
 			active && "text-foreground",
 		);
 
 	/* bg-foreground/[0.06] with a hairline, not bg-muted. */
-	const activeNavMarker = (
+	const navMarker = (layoutId: string) => (
 		<motion.span
-			layoutId="primary-navigation-active"
+			layoutId={layoutId}
 			className="absolute inset-0 -z-10 rounded-md bg-foreground/[0.06] ring-1 ring-hairline"
 			transition={SPRING_MARKER}
 		/>
 	);
+
+	const activeNavMarker = navMarker("primary-navigation-active");
 
 	return (
 		<>
@@ -284,13 +290,16 @@ export function HeaderActions() {
 					className={cn(
 						buttonVariants({ variant: "ghost", size: "icon" }),
 						"size-9 text-muted-foreground hover:text-foreground sm:size-8",
-						pathname === "/settings" &&
-							"relative isolate overflow-hidden text-foreground",
+						pathname === "/settings" && "relative isolate text-foreground",
 					)}
 					title="Settings"
 					aria-current={pathname === "/settings" ? "page" : undefined}
 				>
-					{pathname === "/settings" && activeNavMarker}
+					{/* Its own layoutId, not the nav group's: Settings sits the far side of
+					    the divider, past the bell and the theme selector, so sharing the
+					    group's marker sent the pill flying across two unrelated controls.
+					    On its own id it fades in place. */}
+					{pathname === "/settings" && navMarker("settings-active")}
 					<Settings className="size-4" />
 				</Link>
 			</div>

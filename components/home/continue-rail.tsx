@@ -81,9 +81,15 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
 
                   {/* The progress track, drawn here rather than with the shared Progress component: on artwork it needs white-on-scrim v. */}
                   <div className="h-1 w-full overflow-hidden rounded-full bg-white/25">
+                    {/* scaleX, not width   the +1 button right above lands here,
+                        so this runs on the compositor instead of relaying out
+                        the card. The rounded track clips the ends, which is
+                        where the caps come from now: rounding the bar itself
+                        would get squashed by the scale. 200ms, down from 500;
+                        the bar should be done by the time the count settles. */}
                     <div
-                      className="h-full rounded-full bg-primary shadow-[0_0_6px_-1px_var(--primary)] transition-[width] duration-500 ease-[var(--ease-out-soft)]"
-                      style={{ width: `${pct}%` }}
+                      className="h-full w-full origin-left bg-primary shadow-[0_0_6px_-1px_var(--primary)] transition-transform duration-200 ease-[var(--ease-out-soft)] motion-reduce:transition-none"
+                      style={{ transform: `scaleX(${pct / 100})` }}
                     />
                   </div>
                 </div>
