@@ -62,7 +62,7 @@ export function LandingShortcuts() {
         </div>
 
         <Reveal delay={0.1}>
-          <div className="rounded-xl border border-border/70 bg-card/50 p-2">
+          <div className="rounded-xl border border-border/70 bg-card/50 p-2 shadow-none transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-minimal">
             <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
               <Keyboard className="size-3.5 text-primary" />
               Shortcuts

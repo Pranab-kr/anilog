@@ -23,8 +23,12 @@ export function RailScroller({
     el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: "smooth" });
   }, []);
 
+  /* No backdrop-blur here: the arrows only become visible on rail hover, so the
+     blur region existed exactly when the cursor was over the cards — and every
+     frame of a Lenis scroll re-blurred it, which is why scrolling stuttered over
+     a rail but not over empty space. bg-app-shell is opaque, so nothing is lost. */
   const arrowClass =
-    "pointer-events-auto hidden size-9 items-center justify-center rounded-full bg-app-shell/90 text-foreground shadow-raised backdrop-blur-sm transition-[opacity,transform] duration-200 ease-[var(--ease-out-soft)] focus-ring hover:scale-105 active:scale-95 sm:flex sm:opacity-0 sm:group-hover/rail:opacity-100 sm:focus-visible:opacity-100";
+    "pointer-events-auto hidden size-9 items-center justify-center rounded-full bg-app-shell text-foreground shadow-raised transition-[opacity,scale] duration-200 ease-[var(--ease-out-soft)] focus-ring hover:scale-105 active:scale-95 sm:flex sm:opacity-0 sm:group-hover/rail:opacity-100 sm:focus-visible:opacity-100";
 
   return (
     <div className="group/rail relative">

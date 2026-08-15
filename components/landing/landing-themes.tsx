@@ -80,7 +80,7 @@ export function LandingThemes() {
                 onClick={() => setTheme(entry.id)}
                 aria-pressed={isActive}
                 className={cn(
-                  "group w-full cursor-pointer overflow-hidden rounded-xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                  "group w-full cursor-pointer overflow-hidden rounded-xl border text-left shadow-none transition-[border-color,box-shadow] duration-200 ease-[var(--ease-out-soft)] hover:shadow-minimal focus-visible:shadow-minimal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   isActive
                     ? "border-primary ring-1 ring-primary"
                     : "border-border/70 hover:border-primary/40",

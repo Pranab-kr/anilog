@@ -10,7 +10,7 @@ export function LandingOutro() {
     <>
       <LandingSection className="pb-8 sm:pb-12">
         <Reveal>
-          <div className="relative overflow-hidden rounded-2xl border border-border/70 bg-card/50 px-6 py-14 text-center sm:px-12">
+          <div className="relative overflow-hidden rounded-2xl border border-border/70 bg-card/50 px-6 py-14 text-center shadow-none transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-minimal focus-within:shadow-minimal sm:px-12">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute left-1/2 top-full size-[28rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[100px]"

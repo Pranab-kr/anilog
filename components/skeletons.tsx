@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 /** One explore/list card silhouette — 2:3 poster + 2 text lines. */
 export function MediaCardSkeleton() {
   return (
-    <div className="overflow-hidden rounded-xl bg-card shadow-rest">
+    <div className="overflow-hidden rounded-xl bg-card shadow-hairline">
       <Skeleton className="aspect-[2/3] w-full rounded-none" />
       <div className="h-[76px] p-2.5">
         <div className="space-y-1.5">
@@ -39,7 +39,7 @@ export function MediaCardGridSkeleton({
 /** One library-list card silhouette. */
 export function MediaListCardSkeleton() {
   return (
-    <div className="overflow-hidden rounded-xl bg-card/50 shadow-rest dark:bg-card/25">
+    <div className="overflow-hidden rounded-xl bg-card/50 shadow-hairline dark:bg-card/25">
       <div className="flex min-h-[168px] sm:block sm:min-h-0">
         <Skeleton className="w-28 shrink-0 rounded-none sm:aspect-[3/4] sm:w-full" />
         <div className="flex min-w-0 flex-1 flex-col p-3 sm:block sm:space-y-3 sm:p-4">
@@ -88,7 +88,7 @@ export function MediaRailSkeleton() {
         {Array.from({ length: 7 }).map((_, i) => (
           <div
             key={i}
-            className="w-[124px] shrink-0 overflow-hidden rounded-xl bg-card shadow-rest sm:w-[158px]"
+            className="w-[124px] shrink-0 overflow-hidden rounded-xl bg-card shadow-hairline sm:w-[158px]"
           >
             <Skeleton className="aspect-[2/3] w-full rounded-none" />
             <div className="h-[76px] p-2.5">

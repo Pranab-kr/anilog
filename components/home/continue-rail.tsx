@@ -46,7 +46,7 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
               key={item.id}
               className="group/item w-[136px] shrink-0 snap-start space-y-2 sm:w-[168px]"
             >
-              <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-muted shadow-rest transition-shadow duration-300 ease-[var(--ease-out-soft)] group-hover/item:shadow-raised">
+              <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-muted shadow-hairline transition-shadow duration-200 ease-[var(--ease-out-soft)] group-hover/item:shadow-minimal group-focus-within/item:shadow-minimal">
                 {item.coverImage ? (
                   <Image
                     src={item.coverImage}
@@ -54,7 +54,7 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
                     fill
                     sizes="168px"
                     unoptimized
-                    className="object-cover transition-transform duration-500 ease-[var(--ease-out-soft)] group-hover/item:scale-105"
+                    className="object-cover transform-gpu transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover/item:scale-[1.03]"
                   />
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center text-2xl text-muted-foreground">
@@ -96,7 +96,7 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
                   disabled={atEnd || isPending}
                   onClick={() => handleIncrement(item)}
                   className={cn(
-                    "focus-ring-inset absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-black/70 text-white shadow-md transition-[opacity,transform,background-color] duration-200 ease-[var(--ease-out-soft)]",
+                    "focus-ring-inset absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-black/70 text-white shadow-md transition-[opacity,scale,background-color] duration-200 ease-[var(--ease-out-soft)]",
                     "hover:bg-black/85 active:scale-90 disabled:opacity-0",
                     "md:opacity-0 md:group-hover/item:opacity-100 md:focus-visible:opacity-100",
                     isPending && "animate-pulse",

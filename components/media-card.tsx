@@ -99,12 +99,11 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
   return (
     <>
       <motion.article
-        whileHover={shouldReduceMotion ? undefined : { y: -3 }}
         whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
         transition={SPRING_GENTLE}
         className="h-full"
       >
-        <Card className="group h-full min-w-0 gap-0 border-none bg-card/60 py-0 transition-shadow duration-300 ease-[var(--ease-out-soft)] hover:shadow-raised dark:bg-card/30">
+        <Card className="group h-full min-w-0 gap-0 border-none bg-card/60 py-0 dark:bg-card/30">
           <CardContent className="flex min-h-[168px] p-0 sm:block sm:min-h-0">
           <div className="relative w-28 shrink-0 overflow-hidden bg-muted sm:aspect-[3/4] sm:w-full">
             {coverImage ? (
@@ -113,7 +112,7 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
                 alt={title}
                 fill
                 sizes="(max-width: 639px) 112px, (min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-                className="object-cover transition-transform duration-500 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]"
+                className="object-cover transform-gpu transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03]"
               />
             ) : (
               <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">

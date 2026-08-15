@@ -35,7 +35,7 @@ export function LandingSync() {
       <ol className="mt-10 grid gap-4 sm:mt-14 sm:grid-cols-3">
         {STEPS.map((entry, index) => (
           <Reveal key={entry.step} delay={index * 0.08} className="h-full">
-            <li className="relative h-full rounded-xl border border-border/70 bg-card/50 p-5">
+            <li className="relative h-full rounded-xl border border-border/70 bg-card/50 p-5 shadow-none transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-minimal">
               <span className="font-mono text-xs tracking-[0.2em] text-primary">
                 {entry.step}
               </span>

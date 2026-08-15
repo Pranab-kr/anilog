@@ -165,10 +165,7 @@ export function AiringCalendar() {
               <div
                 key={item.id}
                 onClick={() => setSelectedItem(item)}
-                /* `transition-[transform,box-shadow]`, not `transition-all` —
-                   with 40+ cards in a day view, animating every property on
-                   hover meant the browser checked each one per frame. */
-                className="group relative cursor-pointer overflow-hidden rounded-xl bg-card shadow-rest transition-[transform,box-shadow] duration-300 ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:shadow-raised"
+                className="group relative cursor-pointer overflow-hidden rounded-xl bg-card shadow-hairline transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-minimal focus-within:shadow-minimal"
               >
                 <div className="relative aspect-[2/3] w-full overflow-hidden bg-muted">
                   {item.media.coverImage.large ? (
@@ -177,7 +174,7 @@ export function AiringCalendar() {
                       alt={title}
                       fill
                       sizes="15vw"
-                      className="object-cover transition-transform duration-300 group-hover:scale-105"
+                      className="object-cover transform-gpu transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03]"
                       unoptimized
                     />
                   ) : (

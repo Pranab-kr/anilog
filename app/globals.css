@@ -92,6 +92,9 @@
   --text-hero--font-weight: 600;
 
   /* ─── Elevation ramp ─── --shadow-minimal was the app's only depth token, so every surface was either flat or that on. */
+  /* shadow-hairline is shadow-minimal with the blur layers zeroed out: same
+     layer count, so box-shadow interpolates cleanly between the two. */
+  --shadow-hairline: var(--card-hairline);
   --shadow-minimal: var(--card-shadow);
   --shadow-rest: var(--elevation-rest);
   --shadow-raised: var(--elevation-raised);
@@ -122,6 +125,9 @@
   --card-shadow:
     0px 2px 3px -1px rgba(0, 0, 0, 0.1), 0px 1px 0px rgba(25, 28, 33, 0.02),
     0px 0px 0px 1px rgba(25, 28, 33, 0.08);
+  --card-hairline:
+    0px 2px 3px -1px rgba(0, 0, 0, 0), 0px 1px 0px rgba(25, 28, 33, 0),
+    0px 0px 0px 1px rgba(25, 28, 33, 0.07);
 
   /* Light elevation: layered neutral shadows plus a hairline ring. */
   --elevation-rest:
@@ -483,6 +489,9 @@
   --card-shadow:
     0px 2px 6px -1px rgba(0, 0, 0, 0.5), 0px 1px 0px rgba(0, 0, 0, 0.2),
     0px 0px 0px 1px rgba(255, 255, 255, 0.08);
+  --card-hairline:
+    0px 2px 6px -1px rgba(0, 0, 0, 0), 0px 1px 0px rgba(0, 0, 0, 0),
+    0px 0px 0px 1px rgba(255, 255, 255, 0.07);
 
   /* Dark elevation. */
   --elevation-rest:
@@ -647,6 +656,18 @@
 /* Hover is suppressed while the page is scrolling. */
 html.lenis-scrolling .hover-idle-while-scrolling > * {
   pointer-events: none;
+}
+
+/* Lenis's own stylesheet sets `overscroll-behavior: contain` on
+   [data-lenis-prevent-horizontal], which contains BOTH axes. Setting overflow-x
+   also makes the element a vertical scroll container — one with zero scrollable
+   extent — so a vertical touch drag that starts on a card inside a rail gets
+   contained there instead of chaining up to the page, and the finger has to land
+   on empty space for the page to move at all. Contain only the axis the rail
+   actually owns. */
+.lenis [data-lenis-prevent-horizontal] {
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
 }
 
 /* Home spotlight countdown bar. */

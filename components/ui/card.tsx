@@ -11,8 +11,7 @@ function Card({
     <div
       data-slot="card"
       data-size={size}
-      /* shadow-rest replaces the flat ring-1 ring-foreground/10. */
-      className={cn("group/card relative flex flex-col gap-4 overflow-hidden rounded-xl bg-card py-4 text-xs/relaxed text-card-foreground shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl", className)}
+      className={cn("group/card relative flex flex-col gap-4 overflow-hidden rounded-xl bg-card py-4 text-xs/relaxed text-card-foreground shadow-hairline transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-minimal focus-within:shadow-minimal has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl", className)}
       {...props}
     />
   )

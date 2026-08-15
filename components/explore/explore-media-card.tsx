@@ -56,7 +56,9 @@ function QuickAction({
       }}
       className={cn(
         "focus-ring-inset flex h-7 flex-1 items-center justify-center rounded-md text-white",
-        "bg-white/15 transition-[background-color,color,transform] duration-150 ease-[var(--ease-out-snap)]",
+        /* `scale`, not `transform` — Tailwind v4 emits scale-* as the `scale`
+           property, so an arbitrary list naming `transform` never covers it. */
+        "bg-white/15 transition-[background-color,color,scale] duration-150 ease-[var(--ease-out-snap)]",
         "hover:bg-white/28 active:scale-90 disabled:opacity-50",
         active && activeClassName,
       )}
@@ -77,6 +79,11 @@ export function ExploreMediaCard({
   const title = item.title.english ?? item.title.romaji ?? "Unknown";
   const score = item.averageScore ? Math.round(item.averageScore) : null;
   const cover = item.coverImage.extraLarge ?? item.coverImage.large;
+  /* The grid renders posters at ~180px, but `unoptimized` means Next serves the
+     source as-is and `sizes` does nothing — so extraLarge made every card decode
+     a ~460px image and hand the compositor 4x the texture it needs. Store the
+     big one, render the small one. */
+  const thumb = item.coverImage.large ?? item.coverImage.extraLarge;
   const isAnime = item.type === "ANIME";
   const airedYear = item.seasonYear ?? item.startDate?.year;
 
@@ -151,10 +158,9 @@ export function ExploreMediaCard({
     <motion.div
       className={cn(
         "focus-ring-inset group relative cursor-pointer overflow-hidden rounded-xl bg-card",
-        "shadow-rest transition-shadow duration-300 ease-[var(--ease-out-soft)] hover:z-10 hover:shadow-raised",
+        "shadow-hairline transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-minimal focus-visible:shadow-minimal focus-within:shadow-minimal",
         className,
       )}
-      whileHover={shouldReduceMotion ? undefined : { y: -3 }}
       whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
       transition={SPRING_GENTLE}
       onClick={() => onAddToList?.(item)}
@@ -170,13 +176,16 @@ export function ExploreMediaCard({
     >
       {/* Cover image */}
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-muted">
-        {cover ? (
+        {thumb ? (
           <Image
-            src={cover}
+            src={thumb}
             alt={title}
             fill
             sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 15vw"
-            className="object-cover transition-transform duration-500 ease-[var(--ease-out-soft)] group-hover:scale-[1.06]"
+            /* transform-gpu keeps the zoom on its own compositor layer — without
+               it the scale repaints the poster through the card's rounded clip
+               every frame, which is what made a full grid feel sluggish. */
+            className="object-cover transform-gpu transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03]"
             unoptimized
           />
         ) : (
@@ -199,7 +208,7 @@ export function ExploreMediaCard({
 
         {/* Next airing. Steps aside for the action bar on hover. */}
         {item.nextAiringEpisode && (
-          <div className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-1 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] text-white transition-opacity duration-200 md:group-hover:opacity-0">
+          <div className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-1 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] text-white transition-opacity duration-200 ease-[var(--ease-out-soft)] md:group-hover:opacity-0">
             <Clock className="size-2.5 shrink-0 text-status-watching" />
             <span className="truncate">
               Ep {item.nextAiringEpisode.episode} in{" "}
@@ -222,12 +231,13 @@ export function ExploreMediaCard({
           {userStatus ? <Pencil className="size-3.5" /> : <Plus className="size-4" />}
         </button>
 
-        {/* Hover actions. */}
+        {/* Hover actions. The scrim and the bar share one duration and one
+            curve so they read as a single element arriving, not two. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 md:block"
+          className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-0 transition-opacity duration-200 ease-[var(--ease-out-soft)] group-hover:opacity-100 md:block"
         />
-        <div className="absolute inset-x-0 bottom-0 z-20 hidden translate-y-2 gap-1 p-1.5 opacity-0 transition-[opacity,transform] duration-200 ease-[var(--ease-out-soft)] group-hover:translate-y-0 group-hover:opacity-100 md:flex">
+        <div className="absolute inset-x-0 bottom-0 z-20 hidden translate-y-1 transform-gpu gap-1 p-1.5 opacity-0 transition-[opacity,translate] duration-200 ease-[var(--ease-out-soft)] group-hover:translate-y-0 group-hover:opacity-100 md:flex">
           <QuickAction
             label="Set to Watching"
             active={userStatus === "watching"}

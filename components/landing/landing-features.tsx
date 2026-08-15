@@ -73,7 +73,7 @@ export function LandingFeatures() {
             delay={(index % 3) * 0.08}
             className="h-full"
           >
-            <div className="group h-full rounded-xl border border-border/70 bg-card/50 p-5 transition-colors hover:border-primary/40 hover:bg-card">
+            <div className="group h-full rounded-xl border border-border/70 bg-card/50 p-5 shadow-none transition-[background-color,border-color,box-shadow] duration-200 ease-[var(--ease-out-soft)] hover:border-primary/40 hover:bg-card hover:shadow-minimal">
               <div className="flex size-9 items-center justify-center rounded-lg border border-border/70 bg-muted/50 text-primary transition-colors group-hover:border-primary/30">
                 <feature.icon className="size-4" />
               </div>
