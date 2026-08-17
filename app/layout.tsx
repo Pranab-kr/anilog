@@ -23,6 +23,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "AniLog - Track Your Anime Journey",
   description: "A relaxing space to keep track of your favorite anime and manga.",
+  icons: {
+    icon: "/anilog-round.png",
+    apple: "/anilog-foreground.png",
+    shortcut: "/anilog-legacy.png",
+  },
 };
 
 /** Without this, mobile browsers assume a ~980px desktop layout and scale the whole page down   every responsive break. */
