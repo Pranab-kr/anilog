@@ -501,6 +501,7 @@
   }
   /* A themed scrollbar rather than the browser's. */
   html {
+    overflow-x: clip;
     scrollbar-width: thin;
     scrollbar-color: var(--hairline-strong) transparent;
   }

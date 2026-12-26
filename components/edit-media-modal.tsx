@@ -117,9 +117,9 @@ function EditMediaForm({
 
 	return (
 		<DialogContent
-			className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[520px]"
+			className="max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto sm:max-w-[520px]"
 		>
-			<form onSubmit={handleSubmit}>
+			<form onSubmit={handleSubmit} className="min-w-0">
 				<DialogHeader className="min-w-0 pr-8">
 					<DialogTitle className="min-w-0 overflow-hidden line-clamp-2 [overflow-wrap:anywhere]">
 						Edit {item.title}
@@ -156,12 +156,13 @@ function EditMediaForm({
 						<div className="space-y-2">
 							<Label htmlFor="edit-status">Status</Label>
 							<Select
+								items={statusDisplayMap}
 								value={status}
 								onValueChange={(v) => handleStatusChange(v as MediaStatus)}
 								disabled={isSubmitting}
 							>
 								<SelectTrigger id="edit-status" className="w-full">
-									<SelectValue />
+									<SelectValue>{statusDisplayMap[status]}</SelectValue>
 								</SelectTrigger>
 								<SelectContent>
 									<SelectItem value="watching">
