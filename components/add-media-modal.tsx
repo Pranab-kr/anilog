@@ -293,8 +293,8 @@ function ModalContent({
     setSearching(false);
   };
 
+  const total = existingItem?.total || prefillEpisodes || null;
   const handleDirectStatusChange = (nextStatus: MediaStatus) => {
-    const total = existingItem?.total ?? prefillEpisodes;
     if (nextStatus === "completed" && total != null) {
       setProgress(total);
     } else if (nextStatus === "rewatching" && status !== "rewatching") {
@@ -355,7 +355,7 @@ function ModalContent({
         progress,
         rewatchCount:
           rewatchCount === existingItem.rewatchCount ? undefined : rewatchCount,
-        total: existingItem.total,
+        total,
         rating: parsedRating,
         coverImage: existingItem.coverImage,
         notes: notes.trim() || null,
@@ -375,7 +375,7 @@ function ModalContent({
         type: defaultType,
         status,
         progress,
-        total: prefillEpisodes || null,
+        total,
         rating: parsedRating,
         coverImage: prefillCover,
         notes: notes.trim() || null,
@@ -489,7 +489,7 @@ function ModalContent({
                 value={progress}
                 onChange={(e) => setProgress(Number(e.target.value))}
                 min={0}
-                max={prefillEpisodes || undefined}
+                max={total ?? undefined}
                 className="flex-1 text-xs"
                 disabled={isSubmitting}
               />
@@ -497,7 +497,7 @@ function ModalContent({
               <Input
                 id="add-total"
                 type="number"
-                value={prefillEpisodes || 0}
+                value={total ?? 0}
                 disabled
                 placeholder="?"
                 className="flex-1 text-xs bg-muted/50"

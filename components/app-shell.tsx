@@ -1,3 +1,4 @@
+import { CompletionRating } from "@/components/completion-rating";
 import { MobileNav } from "@/components/mobile-nav";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,7 @@ export function AppShell({
         {children}
       </div>
       <MobileNav />
+      <CompletionRating />
     </div>
   );
 }
