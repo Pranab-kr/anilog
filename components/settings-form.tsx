@@ -19,9 +19,9 @@ import { mutate } from "swr";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import {
-	getAniListImportJob,
 	type ImportJob,
 	importPublicAniListList,
+	syncFromAniList,
 } from "@/actions/anilist-import";
 import { deleteAllMedia } from "@/actions/media";
 import { exportAniListLibrary, exportLocalLibrary } from "@/actions/export";
@@ -47,6 +47,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useAniList } from "@/hooks/use-anilist";
+import { useAniListJobPoller } from "@/hooks/use-anilist-import-job";
 import { useMediaStore } from "@/store/media-store";
 
 const CONFIRM_WORD = "DELETE";
@@ -57,6 +58,12 @@ const EXPORT_FORMATS: { label: string; value: ExportFormat }[] = [
 	{ label: "MAL XML", value: "xml" },
 ];
 
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+	invalid_state: "AniList authorization expired or failed security verification. Please try again.",
+	no_code: "AniList authorization was cancelled or missing an authorization code.",
+	not_logged_in: "Please sign in before connecting your AniList account.",
+};
+
 export function SettingsForm() {
 	const {
 		connection,
@@ -65,6 +72,7 @@ export function SettingsForm() {
 		disconnect,
 	} = useAniList();
 	const { fetchMedia } = useMediaStore();
+	const { pollJob, isAborted } = useAniListJobPoller();
 	const router = useRouter();
 
 	const [loggingOut, setLoggingOut] = useState(false);
@@ -116,6 +124,7 @@ export function SettingsForm() {
 	// Sync states
 	const [syncing, setSyncing] = useState(false);
 	const autoSyncedAfterConnect = useRef(false);
+	const handledOAuthError = useRef(false);
 
 	// Import states
 	const [importUsername, setImportUsername] = useState("");
@@ -135,41 +144,50 @@ export function SettingsForm() {
 		if (syncing) return;
 
 		setSyncing(true);
-		const { syncFromAniList, getAniListImportJob } = await import(
-			"@/actions/anilist-import"
-		);
 		const result = await syncFromAniList();
 
 		if (result.success && result.data) {
 			toast.success("AniList sync queued");
-			for (let attempt = 0; attempt < 200; attempt++) {
-				await new Promise((resolve) => setTimeout(resolve, 1500));
-				const job = await getAniListImportJob(result.data.jobId);
-				if (!job.success || !job.data) continue;
+			const outcome = await pollJob(result.data.jobId);
+			if (outcome.status === "aborted") return;
 
-				if (job.data.status === "completed") {
-					toast.success(
-						`Synced: ${job.data.imported} new, ${job.data.updated} updated`,
-					);
-					await fetchMedia();
-					setSyncing(false);
-					return;
-				}
-
-				if (job.data.status === "failed") {
-					toast.error(job.data.error ?? "Sync failed");
-					setSyncing(false);
-					return;
-				}
+			if (outcome.status === "completed" && outcome.job) {
+				toast.success(
+					`Synced: ${outcome.job.imported} new, ${outcome.job.updated} updated`,
+				);
+				await fetchMedia();
+			} else if (outcome.status === "failed") {
+				toast.error(outcome.job?.error ?? "Sync failed");
+			} else if (outcome.status === "timeout") {
+				toast.warning("Sync is still running in the background");
 			}
-
-			toast.warning("Sync is still running in the background");
 		} else {
 			toast.error(result.error ?? "Sync failed");
 		}
 
-		setSyncing(false);
-	}, [fetchMedia, syncing]);
+		if (!isAborted()) {
+			setSyncing(false);
+		}
+	}, [fetchMedia, isAborted, pollJob, syncing]);
+
+	// Surface AniList OAuth callback errors from query params
+	useEffect(() => {
+		if (handledOAuthError.current) return;
+		const params = new URLSearchParams(window.location.search);
+		if (params.get("anilist") !== "error") return;
+
+		handledOAuthError.current = true;
+		const reason = params.get("reason") ?? "unknown";
+		toast.error(
+			OAUTH_ERROR_MESSAGES[reason] ?? `Failed to connect AniList (${reason})`,
+		);
+
+		params.delete("anilist");
+		params.delete("reason");
+		const query = params.toString();
+		const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
+		window.history.replaceState({}, "", nextUrl);
+	}, []);
 
 	// Auto-sync after AniList OAuth redirect
 	useEffect(() => {
@@ -234,41 +252,34 @@ export function SettingsForm() {
 			toast.success("AniList import queued");
 			setImportResult(res.data.job);
 
-			for (let attempt = 0; attempt < 200; attempt++) {
-				await new Promise((resolve) => setTimeout(resolve, 1500));
-				const job = await getAniListImportJob(res.data.jobId);
-				if (!job.success || !job.data) continue;
+			const outcome = await pollJob(res.data.jobId, (job) => {
+				setImportResult(job);
+			});
+			if (outcome.status === "aborted") return;
 
-				setImportResult(job.data);
-
-				if (job.data.status === "completed") {
-					const total = job.data.imported + job.data.updated;
-					const message = `Imported ${job.data.imported} new, updated ${job.data.updated} existing (${total} total)`;
-					if (job.data.errors) {
-						toast.warning(`${message}; some items were skipped`);
-					} else {
-						toast.success(message);
-					}
-					await fetchMedia();
-					setImportLoading(false);
-					return;
+			if (outcome.status === "completed" && outcome.job) {
+				const total = outcome.job.imported + outcome.job.updated;
+				const message = `Imported ${outcome.job.imported} new, updated ${outcome.job.updated} existing (${total} total)`;
+				if (outcome.job.errors) {
+					toast.warning(`${message}; some items were skipped`);
+				} else {
+					toast.success(message);
 				}
-
-				if (job.data.status === "failed") {
-					const message = job.data.error ?? "Import failed";
-					setImportError(message);
-					toast.error(message.split("\n")[0]);
-					setImportLoading(false);
-					return;
-				}
+				await fetchMedia();
+			} else if (outcome.status === "failed") {
+				const message = outcome.job?.error ?? "Import failed";
+				setImportError(message);
+				toast.error(message.split("\n")[0]);
+			} else if (outcome.status === "timeout") {
+				toast.warning("Import is still running in the background");
 			}
-
-			toast.warning("Import is still running in the background");
-			setImportLoading(false);
 		} else {
 			const message = res.error ?? "Import failed";
 			setImportError(message);
 			toast.error(message.split("\n")[0]);
+		}
+
+		if (!isAborted()) {
 			setImportLoading(false);
 		}
 	};

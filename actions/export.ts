@@ -1,9 +1,8 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth-session";
 import { anilistAccount, media } from "@/schema/media-schema";
 import { getMediaListCollection } from "@/lib/anilist/client";
 import {
@@ -12,18 +11,13 @@ import {
   pickTitle,
   pickTotal,
 } from "@/lib/anilist/mapping";
+import { decryptAniListToken } from "@/lib/anilist/token-crypto";
 import {
   buildExportPayload,
   type ExportEntry,
   type ExportFormat,
   type ExportPayload,
 } from "@/lib/export/serializers";
-
-async function getCurrentUser() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user;
-}
 
 /** AniList returns fuzzy dates as {year, month, day} with nullable parts. */
 function fuzzyDateToISO(date: {
@@ -94,37 +88,41 @@ export async function exportAniListLibrary(
       return { success: false, error: "No AniList account connected" };
     }
 
+    const accessToken = decryptAniListToken(account.accessToken);
     const [animeCollection, mangaCollection] = await Promise.all([
-      getMediaListCollection(account.anilistUserId, "ANIME", account.accessToken),
-      getMediaListCollection(account.anilistUserId, "MANGA", account.accessToken),
+      getMediaListCollection(account.anilistUserId, "ANIME", accessToken),
+      getMediaListCollection(account.anilistUserId, "MANGA", accessToken),
     ]);
 
-    const entries: ExportEntry[] = [
-      ...animeCollection.lists,
-      ...mangaCollection.lists,
-    ].flatMap((list) =>
-      list.entries.map((entry) => ({
-        title: pickTitle(entry.media),
-        type: anilistTypeToLocal(entry.media.type),
-        status: anilistStatusToLocal(entry.status),
-        progress: entry.progress,
-        total: pickTotal(entry),
-        rating: entry.score || null,
-        rewatchCount: entry.repeat,
-        notes: entry.notes,
-        anilistMediaId: entry.mediaId,
-        startedAt: fuzzyDateToISO(entry.startedAt),
-        completedAt: fuzzyDateToISO(entry.completedAt),
-        updatedAt: entry.updatedAt
-          ? new Date(entry.updatedAt * 1000).toISOString()
-          : null,
-      })),
-    );
+    // Deduplicate across AniList custom lists by mediaId.
+    const entriesByMediaId = new Map<number, ExportEntry>();
+    for (const list of [...animeCollection.lists, ...mangaCollection.lists]) {
+      for (const entry of list.entries) {
+        if (!entry.media?.id || entriesByMediaId.has(entry.mediaId)) continue;
+        entriesByMediaId.set(entry.mediaId, {
+          title: pickTitle(entry.media),
+          type: anilistTypeToLocal(entry.media.type),
+          status: anilistStatusToLocal(entry.status),
+          progress: entry.progress,
+          total: pickTotal(entry),
+          rating: entry.score || null,
+          rewatchCount: entry.repeat,
+          notes: entry.notes,
+          anilistMediaId: entry.mediaId,
+          malId: entry.media.idMal ?? null,
+          startedAt: fuzzyDateToISO(entry.startedAt),
+          completedAt: fuzzyDateToISO(entry.completedAt),
+          updatedAt: entry.updatedAt
+            ? new Date(entry.updatedAt * 1000).toISOString()
+            : null,
+        });
+      }
+    }
 
     return {
       success: true,
       data: buildExportPayload(
-        entries,
+        [...entriesByMediaId.values()],
         format,
         "anilist",
         new Date().toISOString(),

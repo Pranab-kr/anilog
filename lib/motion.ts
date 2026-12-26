@@ -33,15 +33,8 @@ export const SPRING_COUNTER: Transition = {
   mass: 0.6,
 };
 
-/** Cubic-béziers as Motion tuples. */
+/** Cubic-bézier as a Motion tuple. */
 export const EASE_SOFT = [0.22, 1, 0.36, 1] as [number, number, number, number];
-export const EASE_SNAP = [0.16, 1, 0.3, 1] as [number, number, number, number];
-export const EASE_IN_OUT = [0.65, 0, 0.35, 1] as [
-  number,
-  number,
-  number,
-  number,
-];
 
 export const DURATION = {
   /** Swaps that shouldn't be perceived as motion at all. */
@@ -64,14 +57,5 @@ export function rise(shouldReduceMotion: boolean | null, delay = 0) {
       ease: EASE_SOFT,
       delay: shouldReduceMotion ? 0 : delay,
     },
-  } as const;
-}
-
-/** Card hover/press. */
-export function cardInteraction(shouldReduceMotion: boolean | null) {
-  return {
-    whileHover: shouldReduceMotion ? undefined : { y: -3 },
-    whileTap: shouldReduceMotion ? undefined : { scale: 0.985 },
-    transition: SPRING_GENTLE,
   } as const;
 }

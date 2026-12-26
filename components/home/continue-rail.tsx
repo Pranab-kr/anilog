@@ -1,28 +1,54 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import type { MediaItem } from "@/actions/media";
+import { mutate } from "swr";
+import { updateMediaProgress, type MediaItem } from "@/actions/media";
 import { RailScroller } from "@/components/home/rail-scroller";
 import { SectionHeader } from "@/components/section-header";
-import { useMediaStore } from "@/store/media-store";
 import { cn } from "@/lib/utils";
 
 /** The user's own in-progress entries. */
-export function ContinueRail({ items }: { items: MediaItem[] }) {
-  const updateProgress = useMediaStore((state) => state.updateProgress);
+export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
+  const [items, setItems] = useState<MediaItem[]>(initialItems);
   const [pendingId, setPendingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
 
   if (items.length === 0) return null;
 
   const handleIncrement = async (item: MediaItem) => {
     if (pendingId) return;
+    const nextProgress = item.progress + 1;
+    if (item.total !== null && nextProgress > item.total) return;
+
+    const previousItems = items;
     setPendingId(item.id);
-    const result = await updateProgress(item.id, 1);
+    setItems((current) =>
+      current.map((entry) =>
+        entry.id === item.id ? { ...entry, progress: nextProgress } : entry,
+      ),
+    );
+
+    const result = await updateMediaProgress(item.id, nextProgress);
     setPendingId(null);
-    if (!result.success && result.error) toast.error(result.error);
+
+    if (!result.success) {
+      setItems(previousItems);
+      if (result.error) toast.error(result.error);
+      return;
+    }
+
+    if (result.data) {
+      setItems((current) =>
+        current.map((entry) => (entry.id === item.id ? result.data! : entry)),
+      );
+    }
+    void mutate("user-media-statuses");
   };
 
   return (
@@ -79,14 +105,8 @@ export function ContinueRail({ items }: { items: MediaItem[] }) {
                     </span>
                   </div>
 
-                  {/* The progress track, drawn here rather than with the shared Progress component: on artwork it needs white-on-scrim v. */}
+                  {/* White-on-scrim progress track over artwork. */}
                   <div className="h-1 w-full overflow-hidden rounded-full bg-white/25">
-                    {/* scaleX, not width   the +1 button right above lands here,
-                        so this runs on the compositor instead of relaying out
-                        the card. The rounded track clips the ends, which is
-                        where the caps come from now: rounding the bar itself
-                        would get squashed by the scale. 200ms, down from 500;
-                        the bar should be done by the time the count settles. */}
                     <div
                       className="h-full w-full origin-left bg-primary shadow-[0_0_6px_-1px_var(--primary)] transition-transform duration-200 ease-[var(--ease-out-soft)] motion-reduce:transition-none"
                       style={{ transform: `scaleX(${pct / 100})` }}

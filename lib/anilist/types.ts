@@ -33,6 +33,7 @@ export interface AniListListEntry {
   completedAt: { year: number | null; month: number | null; day: number | null };
   media: {
     id: number;
+    idMal?: number | null;
     title: { romaji: string | null; english: string | null; native: string | null };
     type: AniListMediaType | null;
     coverImage: { large: string | null; medium: string | null };

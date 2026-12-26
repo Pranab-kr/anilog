@@ -2,19 +2,12 @@
 
 import "server-only";
 
-import { and, desc, eq } from "drizzle-orm";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth-session";
 import { sendInngestEvent } from "@/lib/inngest/client";
 import { anilistAccount, anilistImportJob } from "@/schema/media-schema";
 import { normalizeAniListUsername } from "@/lib/anilist/importer";
-
-async function getCurrentUser() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user;
-}
 
 export interface ImportJob {
   id: string;
@@ -61,7 +54,10 @@ export async function importPublicAniListList(
       })
       .returning();
 
-    await enqueueImportJob(user.id, job.id);
+    const enqueued = await enqueueImportJob(user.id, job.id);
+    if (!enqueued.ok) {
+      return { success: false, error: enqueued.error };
+    }
 
     return {
       success: true,
@@ -104,7 +100,10 @@ export async function syncFromAniList(): Promise<{
       })
       .returning();
 
-    await enqueueImportJob(user.id, job.id);
+    const enqueued = await enqueueImportJob(user.id, job.id);
+    if (!enqueued.ok) {
+      return { success: false, error: enqueued.error };
+    }
 
     return {
       success: true,
@@ -145,34 +144,28 @@ export async function getAniListImportJob(
   }
 }
 
-export async function getLatestAniListImportJob(): Promise<{
-  success: boolean;
-  data?: ImportJob | null;
-  error?: string;
-}> {
-  try {
-    const user = await getCurrentUser();
-    const [job] = await db
-      .select()
-      .from(anilistImportJob)
-      .where(eq(anilistImportJob.userId, user.id))
-      .orderBy(desc(anilistImportJob.createdAt))
-      .limit(1);
-
-    return { success: true, data: (job as ImportJob | undefined) ?? null };
-  } catch (error) {
-    console.error("Latest import job lookup error:", error);
-    return {
-      success: false,
-      error:
-        error instanceof Error ? error.message : "Failed to load import job",
-    };
-  }
-}
-
-async function enqueueImportJob(userId: string, jobId: string) {
-  await sendInngestEvent({
+async function enqueueImportJob(
+  userId: string,
+  jobId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const result = await sendInngestEvent({
     name: "anilist/import.requested",
     data: { userId, jobId },
   });
+
+  if (!result.ok) {
+    const message = result.error ?? "Failed to queue background import job";
+    await db
+      .update(anilistImportJob)
+      .set({
+        status: "failed",
+        error: message,
+        completedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(anilistImportJob.id, jobId), eq(anilistImportJob.userId, userId)));
+    return { ok: false, error: message };
+  }
+
+  return { ok: true };
 }

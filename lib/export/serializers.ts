@@ -13,6 +13,7 @@ export interface ExportEntry {
   rewatchCount: number;
   notes: string | null;
   anilistMediaId: number | null;
+  malId?: number | null;
   startedAt: string | null;
   completedAt: string | null;
   updatedAt: string | null;
@@ -88,10 +89,13 @@ const CSV_COLUMNS: { header: string; get: (e: ExportEntry) => unknown }[] = [
   { header: "updated_at", get: (e) => e.updatedAt },
 ];
 
-/** RFC 4180: quote when the value contains a comma, quote, or newline. */
+/** RFC 4180 quoting with CSV spreadsheet formula-injection neutralization. */
 function csvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
-  const str = String(value);
+  let str = String(value);
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\r\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
   return str;
 }
@@ -160,7 +164,7 @@ function toMALXml(entries: ExportEntry[], exportedAt: string): string {
   for (const entry of anime) {
     lines.push(
       "  <anime>",
-      `    <series_animedb_id>${entry.anilistMediaId ?? 0}</series_animedb_id>`,
+      `    <series_animedb_id>${entry.malId ?? 0}</series_animedb_id>`,
       `    <series_title>${xmlEscape(entry.title)}</series_title>`,
       `    <series_episodes>${entry.total ?? 0}</series_episodes>`,
       `    <my_watched_episodes>${entry.progress}</my_watched_episodes>`,
@@ -178,7 +182,7 @@ function toMALXml(entries: ExportEntry[], exportedAt: string): string {
   for (const entry of manga) {
     lines.push(
       "  <manga>",
-      `    <manga_mangadb_id>${entry.anilistMediaId ?? 0}</manga_mangadb_id>`,
+      `    <manga_mangadb_id>${entry.malId ?? 0}</manga_mangadb_id>`,
       `    <manga_title>${xmlEscape(entry.title)}</manga_title>`,
       `    <manga_chapters>${entry.total ?? 0}</manga_chapters>`,
       `    <my_read_chapters>${entry.progress}</my_read_chapters>`,

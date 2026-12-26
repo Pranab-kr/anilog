@@ -34,12 +34,7 @@ export function localStatusToAnilist(status: MediaStatus): AniListStatus {
   return TO_ANILIST[status] ?? "PLANNING";
 }
 
-/** AniList uses ANIME / MANGA. manhwa is merged into manga. */
-export function localTypeToAnilist(type: MediaType): AniListMediaType {
-  return type === "anime" ? "ANIME" : "MANGA";
-}
-
-/** Inverse — used when ingesting AniList entries. */
+/** Map AniList media type to local type (manhwa/manhua are MANGA on AniList). */
 export function anilistTypeToLocal(type: AniListMediaType | null): MediaType {
   return type === "ANIME" ? "anime" : "manga";
 }

@@ -2,12 +2,16 @@
 
 import { db } from "@/lib/db";
 import { media } from "@/schema/media-schema";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getCurrentUser } from "@/lib/auth-session";
 import { and, asc, desc, eq, ilike, inArray, sql, type SQL } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { sendInngestEvent } from "@/lib/inngest/client";
 import { anilistFetch } from "@/lib/anilist/client";
+import {
+  createMediaSchema,
+  updateMediaProgressSchema,
+  updateMediaSchema,
+} from "@/validation/media.validation";
 
 // Types
 export type MediaType = "anime" | "manga";
@@ -87,50 +91,26 @@ export interface MediaAiringInfo {
   airingAt: number | null;
 }
 
-// Helper to get current user
-async function getCurrentUser() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!session) {
-    throw new Error("Unauthorized");
-  }
-
-  return session.user;
+function revalidateLibraryPaths() {
+  revalidatePath("/");
+  revalidatePath("/home");
 }
 
-
-// ASYNC CREATE - Fire-and-forget via Inngest (non-blocking, no UI wait)
-export async function enqueueAddMedia(input: CreateMediaInput): Promise<{ success: boolean; error?: string }> {
+// CREATE - Add new media entry
+export async function createMedia(
+  rawInput: CreateMediaInput,
+): Promise<{ success: boolean; data?: MediaItem; error?: string }> {
   try {
     const user = await getCurrentUser();
-    await sendInngestEvent({
-      name: "media/add.requested",
-      data: {
-        userId: user.id,
-        title: input.title,
-        type: input.type,
-        status: input.status ?? "plan",
-        coverImage: input.coverImage ?? null,
-        total: input.total ?? null,
-        anilistMediaId: input.anilistMediaId ?? null,
-      },
-    });
-    return { success: true };
-  } catch (error) {
-    console.error("Error enqueuing add media:", error);
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to queue entry",
-    };
-  }
-}
+    const parsed = createMediaSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid media input",
+      };
+    }
 
-// CREATE - Add new media entry (synchronous, used for non-Inngest contexts)
-export async function createMedia(input: CreateMediaInput): Promise<{ success: boolean; data?: MediaItem; error?: string }> {
-  try {
-    const user = await getCurrentUser();
+    const input = parsed.data;
     const status = input.status ?? "plan";
     const total = input.total ?? null;
     let progress = Math.max(0, input.progress ?? 0);
@@ -161,8 +141,8 @@ export async function createMedia(input: CreateMediaInput): Promise<{ success: b
         and(
           eq(media.userId, user.id),
           eq(media.title, input.title),
-          eq(media.type, input.type)
-        )
+          eq(media.type, input.type),
+        ),
       );
 
     if (existingByTitle) {
@@ -191,7 +171,7 @@ export async function createMedia(input: CreateMediaInput): Promise<{ success: b
       await enqueueMediaSync(user.id, created.id);
     }
 
-    revalidatePath("/");
+    revalidateLibraryPaths();
 
     return { success: true, data: created as MediaItem };
   } catch (error) {
@@ -211,8 +191,8 @@ export async function getMediaPage(input: MediaPageInput = {}): Promise<{
 }> {
   try {
     const user = await getCurrentUser();
-    const page = Math.max(1, input.page ?? 1);
-    const pageSize = Math.min(60, Math.max(1, input.pageSize ?? 24));
+    const page = Math.max(1, Math.trunc(input.page ?? 1));
+    const pageSize = Math.min(60, Math.max(1, Math.trunc(input.pageSize ?? 24)));
     const offset = (page - 1) * pageSize;
     const conditions: SQL[] = [eq(media.userId, user.id)];
 
@@ -238,15 +218,20 @@ export async function getMediaPage(input: MediaPageInput = {}): Promise<{
 
     const sortCol = (() => {
       switch (input.sort) {
-        case "title":     return [asc(media.title)];
-        case "score":     return [sql`${media.rating} DESC NULLS LAST`, desc(media.updatedAt)];
-        case "progress":  return [desc(media.progress), desc(media.updatedAt)];
-        case "createdAt": return [desc(media.createdAt)];
-        // Imported entries use AniList's timestamp; manual entries fall back to // the local timestamp.
-        default:          return [
-          sql`COALESCE(${media.anilistUpdatedAt}, ${media.updatedAt}) DESC`,
-          desc(media.createdAt),
-        ];
+        case "title":
+          return [asc(media.title)];
+        case "score":
+          return [sql`${media.rating} DESC NULLS LAST`, desc(media.updatedAt)];
+        case "progress":
+          return [desc(media.progress), desc(media.updatedAt)];
+        case "createdAt":
+          return [desc(media.createdAt)];
+        // Imported entries use AniList's timestamp; manual entries fall back to local updatedAt.
+        default:
+          return [
+            sql`COALESCE(${media.anilistUpdatedAt}, ${media.updatedAt}) DESC`,
+            desc(media.createdAt),
+          ];
       }
     })();
 
@@ -279,40 +264,21 @@ export async function getMediaPage(input: MediaPageInput = {}): Promise<{
   }
 }
 
-// READ - Get single media by ID
-export async function getMediaById(id: string): Promise<{ success: boolean; data?: MediaItem; error?: string }> {
+// UPDATE - Update media
+export async function updateMedia(
+  rawInput: UpdateMediaInput,
+): Promise<{ success: boolean; data?: MediaItem; error?: string }> {
   try {
     const user = await getCurrentUser();
-
-    const [mediaItem] = await db
-      .select()
-      .from(media)
-      .where(and(eq(media.id, id), eq(media.userId, user.id)));
-
-    if (!mediaItem) {
+    const parsed = updateMediaSchema.safeParse(rawInput);
+    if (!parsed.success) {
       return {
         success: false,
-        error: "Media not found",
+        error: parsed.error.issues[0]?.message ?? "Invalid update input",
       };
     }
 
-    return {
-      success: true,
-      data: mediaItem as MediaItem,
-    };
-  } catch (error) {
-    console.error("Error fetching media:", error);
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to fetch media",
-    };
-  }
-}
-
-// UPDATE - Update media
-export async function updateMedia(input: UpdateMediaInput): Promise<{ success: boolean; data?: MediaItem; error?: string }> {
-  try {
-    const user = await getCurrentUser();
+    const input = parsed.data;
 
     // First check if the media belongs to the user
     const [existing] = await db
@@ -336,8 +302,8 @@ export async function updateMedia(input: UpdateMediaInput): Promise<{ success: b
           and(
             eq(media.title, input.title),
             eq(media.userId, user.id),
-            eq(media.type, input.type ?? existing.type)
-          )
+            eq(media.type, input.type ?? existing.type),
+          ),
         );
 
       if (duplicateMedia) {
@@ -406,7 +372,7 @@ export async function updateMedia(input: UpdateMediaInput): Promise<{ success: b
       await enqueueMediaSync(user.id, updatedMedia.id);
     }
 
-    revalidatePath("/");
+    revalidateLibraryPaths();
 
     return {
       success: true,
@@ -424,16 +390,25 @@ export async function updateMedia(input: UpdateMediaInput): Promise<{ success: b
 // UPDATE - Update progress only (quick update)
 export async function updateMediaProgress(
   id: string,
-  progress: number
+  progress: number,
 ): Promise<{ success: boolean; data?: MediaItem; error?: string }> {
   try {
     const user = await getCurrentUser();
+    const parsed = updateMediaProgressSchema.safeParse({ id, progress });
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid progress update",
+      };
+    }
+
+    const { id: validId, progress: validProgress } = parsed.data;
 
     // Get current media to determine new status
     const [existing] = await db
       .select()
       .from(media)
-      .where(and(eq(media.id, id), eq(media.userId, user.id)));
+      .where(and(eq(media.id, validId), eq(media.userId, user.id)));
 
     if (!existing) {
       return {
@@ -444,12 +419,12 @@ export async function updateMediaProgress(
 
     // Auto-update status based on progress
     let newStatus: MediaStatus = existing.status as MediaStatus;
-    if (progress === 0 && existing.status !== "rewatching") {
+    if (validProgress === 0 && existing.status !== "rewatching") {
       newStatus = "plan";
-    } else if (existing.total && progress >= existing.total) {
+    } else if (existing.total && validProgress >= existing.total) {
       newStatus = "completed";
-    } else if (progress > 0 && existing.status === "plan") {
-      // Only bump plan → watching; preserve watching/paused/dropped/rewatching
+    } else if (validProgress > 0 && existing.status === "plan") {
+      // Only bump plan -> watching; preserve watching/paused/dropped/rewatching
       newStatus = "watching";
     }
 
@@ -458,11 +433,12 @@ export async function updateMediaProgress(
       existing.status === "rewatching" &&
       existing.total !== null &&
       existing.progress < existing.total &&
-      progress >= existing.total;
+      validProgress >= existing.total;
+
     const [updatedMedia] = await db
       .update(media)
       .set({
-        progress: Math.max(0, progress),
+        progress: Math.max(0, validProgress),
         status: newStatus,
         rewatchCount: completesRewatch
           ? existing.rewatchCount + 1
@@ -474,14 +450,14 @@ export async function updateMediaProgress(
           : existing.anilistUpdatedAt,
         updatedAt,
       })
-      .where(and(eq(media.id, id), eq(media.userId, user.id)))
+      .where(and(eq(media.id, validId), eq(media.userId, user.id)))
       .returning();
 
     if (updatedMedia.anilistMediaId) {
       await enqueueMediaSync(user.id, updatedMedia.id);
     }
 
-    revalidatePath("/");
+    revalidateLibraryPaths();
 
     return {
       success: true,
@@ -529,7 +505,7 @@ export async function deleteMedia(id: string): Promise<{ success: boolean; error
       });
     }
 
-    revalidatePath("/");
+    revalidateLibraryPaths();
 
     return {
       success: true,
@@ -544,10 +520,20 @@ export async function deleteMedia(id: string): Promise<{ success: boolean; error
 }
 
 async function enqueueMediaSync(userId: string, mediaId: string) {
-  await sendInngestEvent({
+  const result = await sendInngestEvent({
     name: "anilist/media.sync.requested",
     data: { userId, mediaId },
   });
+
+  if (!result.ok) {
+    await db
+      .update(media)
+      .set({
+        anilistSyncStatus: "failed",
+        anilistSyncError: result.error ?? "Failed to queue AniList sync",
+      })
+      .where(and(eq(media.id, mediaId), eq(media.userId, userId)));
+  }
 }
 
 // DELETE ALL - Wipe the current user's entire list (for a fresh AniList import)
@@ -564,7 +550,7 @@ export async function deleteAllMedia(): Promise<{
       .where(eq(media.userId, user.id))
       .returning({ id: media.id });
 
-    revalidatePath("/");
+    revalidateLibraryPaths();
 
     return { success: true, deleted: deleted.length };
   } catch (error) {
