@@ -1,32 +1,27 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { anilistAccount } from "@/schema/media-schema";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { eq, and } from "drizzle-orm";
-import { getViewer, searchMedia as _searchMedia } from "@/lib/anilist/client";
+import { getCurrentUser } from "@/lib/auth-session";
+import { getViewer } from "@/lib/anilist/client";
 import {
   buildAuthorizationUrl,
   exchangeCodeForToken,
   isAnilistConfigured,
 } from "@/lib/anilist/oauth";
-import type { AniListViewer, AniListSearchResult } from "@/lib/anilist/types";
+import { encryptAniListToken } from "@/lib/anilist/token-crypto";
+import type { AniListViewer } from "@/lib/anilist/types";
 
-// Types
+const OAUTH_STATE_COOKIE = "anilist_oauth_state";
+const OAUTH_STATE_MAX_AGE_SECONDS = 10 * 60;
 
 export interface AniListConnection {
   connected: boolean;
   username: string | null;
   anilistUserId: number | null;
-}
-
-// Helpers
-
-async function getCurrentUser() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user;
 }
 
 /** Get the AniList account row for the current app user (or null). */
@@ -36,10 +31,8 @@ async function getAnilistAccountRow() {
     .select()
     .from(anilistAccount)
     .where(eq(anilistAccount.userId, user.id));
-  return row;
+  return { user, row };
 }
-
-// Actions
 
 /** Check whether AniList credentials are configured in env. */
 export async function checkAniListConfigured(): Promise<boolean> {
@@ -53,7 +46,7 @@ export async function getAniListConnection(): Promise<{
   error?: string;
 }> {
   try {
-    const row = await getAnilistAccountRow();
+    const { row } = await getAnilistAccountRow();
     return {
       success: true,
       data: row
@@ -73,17 +66,29 @@ export async function getAniListConnection(): Promise<{
   }
 }
 
-/** Build the AniList OAuth authorization URL for the current user. */
+/** Build the AniList OAuth authorization URL with a CSRF state nonce cookie. */
 export async function getAniListAuthUrl(): Promise<{
   success: boolean;
   url?: string;
   error?: string;
 }> {
   try {
+    await getCurrentUser();
     if (!isAnilistConfigured()) {
       return { success: false, error: "AniList is not configured" };
     }
-    return { success: true, url: buildAuthorizationUrl() };
+
+    const state = randomBytes(32).toString("hex");
+    const cookieStore = await cookies();
+    cookieStore.set(OAUTH_STATE_COOKIE, state, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/api/anilist/callback",
+      maxAge: OAUTH_STATE_MAX_AGE_SECONDS,
+    });
+
+    return { success: true, url: buildAuthorizationUrl(state) };
   } catch (error) {
     return {
       success: false,
@@ -100,17 +105,19 @@ export async function handleAniListCallback(code: string): Promise<{
   error?: string;
 }> {
   try {
-    // 1. Exchange code → access token
+    const user = await getCurrentUser();
+
+    // 1. Exchange code -> access token
     const { accessToken } = await exchangeCodeForToken(code);
 
     // 2. Fetch the AniList user identity
     const viewer = await getViewer(accessToken);
 
-    // 3. Upsert into our anilist_account table
-    const user = await getCurrentUser();
+    // 3. Encrypt token at rest and upsert into anilist_account
+    const storedToken = encryptAniListToken(accessToken);
 
     const [existing] = await db
-      .select()
+      .select({ id: anilistAccount.id })
       .from(anilistAccount)
       .where(eq(anilistAccount.userId, user.id));
 
@@ -120,7 +127,7 @@ export async function handleAniListCallback(code: string): Promise<{
         .set({
           anilistUserId: viewer.id,
           anilistUsername: viewer.name,
-          accessToken,
+          accessToken: storedToken,
           updatedAt: new Date(),
         })
         .where(eq(anilistAccount.id, existing.id));
@@ -129,7 +136,7 @@ export async function handleAniListCallback(code: string): Promise<{
         userId: user.id,
         anilistUserId: viewer.id,
         anilistUsername: viewer.name,
-        accessToken,
+        accessToken: storedToken,
       });
     }
 
@@ -150,16 +157,16 @@ export async function disconnectAniList(): Promise<{
   error?: string;
 }> {
   try {
-    const row = await getAnilistAccountRow();
+    const { user, row } = await getAnilistAccountRow();
     if (!row) {
-      return { success: true }; // nothing to disconnect
+      return { success: true };
     }
 
     await db
       .delete(anilistAccount)
       .where(
         and(
-          eq(anilistAccount.userId, (await getCurrentUser()).id),
+          eq(anilistAccount.userId, user.id),
           eq(anilistAccount.id, row.id),
         ),
       );
@@ -170,28 +177,6 @@ export async function disconnectAniList(): Promise<{
       success: false,
       error:
         error instanceof Error ? error.message : "Failed to disconnect AniList",
-    };
-  }
-}
-
-/** Internal helper: get the stored AniList access token for the current user. */
-export async function _getAniListAccessToken(): Promise<string | null> {
-  const row = await getAnilistAccountRow();
-  return row?.accessToken ?? null;
-}
-
-/** Search AniList media by title. */
-export async function searchAniList(
-  term: string,
-  type: "ANIME" | "MANGA",
-): Promise<{ success: boolean; data?: AniListSearchResult[]; error?: string }> {
-  try {
-    const data = await _searchMedia(term, type, 6);
-    return { success: true, data };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "AniList search failed",
     };
   }
 }

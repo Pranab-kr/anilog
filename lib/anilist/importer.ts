@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { media } from "@/schema/media-schema";
@@ -101,7 +101,12 @@ export async function importForAniListUser(
         }
       }
 
-      await importEntriesForType(appUserId, [...entriesByMediaId.values()], result);
+      await importEntriesForType(
+        appUserId,
+        anilistTypeToLocal(type),
+        [...entriesByMediaId.values()],
+        result,
+      );
     } catch (typeErr) {
       result.errors.push(
         `Failed to fetch ${type} list: ${
@@ -116,6 +121,7 @@ export async function importForAniListUser(
   }
 
   revalidatePath("/");
+  revalidatePath("/home");
 
   if (result.imported === 0 && result.skipped === 0 && result.errors.length > 0) {
     return {
@@ -130,6 +136,7 @@ export async function importForAniListUser(
 
 async function importEntriesForType(
   appUserId: string,
+  localType: "anime" | "manga",
   entries: NormalizedAniListEntry[],
   result: ImportResult,
 ) {
@@ -157,6 +164,8 @@ async function importEntriesForType(
     (entry) => !existingByAniListId.has(entry.anilistMediaId),
   );
 
+  // Fetch unlinked manual entries of the same type so title matching is case-insensitive
+  // and never overwrites a manga with an anime of the same name (or vice versa).
   const manualRows = unmatchedEntries.length
     ? await db
         .select()
@@ -164,18 +173,14 @@ async function importEntriesForType(
         .where(
           and(
             eq(media.userId, appUserId),
-            inArray(
-              media.title,
-              unmatchedEntries.map((entry) => entry.title),
-            ),
+            eq(media.type, localType),
+            isNull(media.anilistMediaId),
           ),
         )
     : [];
 
   const manualByTitle = new Map(
-    manualRows
-      .filter((row) => row.anilistMediaId === null)
-      .map((row) => [normalizeTitle(row.title), row]),
+    manualRows.map((row) => [normalizeTitle(row.title), row]),
   );
 
   const updates: Array<{
@@ -262,8 +267,12 @@ async function importEntriesForType(
 
   for (const chunk of chunkArray(inserts, 200)) {
     try {
-      await db.insert(media).values(chunk);
-      result.imported += chunk.length;
+      const insertedRows = await db
+        .insert(media)
+        .values(chunk)
+        .onConflictDoNothing()
+        .returning({ id: media.id });
+      result.imported += insertedRows.length;
     } catch (error) {
       result.errors.push(
         `Failed to insert ${chunk.length} AniList entries: ${

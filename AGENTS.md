@@ -22,7 +22,8 @@ bun run dev         # dev server (next dev)
 bun run build       # production build (next build)
 bun run start       # production server (next start)
 bun run lint        # lint (eslint)
-bunx tsc --noEmit   # typecheck
+bun run typecheck   # typecheck (tsc --noEmit)
+bun run test        # unit tests (vitest run)
 
 # Drizzle Kit
 bunx drizzle-kit generate  # generate migrations
@@ -45,6 +46,7 @@ GOOGLE_CLIENT_SECRET=... (optional)
 ANILIST_CLIENT_ID=...
 ANILIST_CLIENT_SECRET=...
 ANILIST_REDIRECT_URI=... (defaults to ${BETTER_AUTH_URL}/api/anilist/callback)
+ANILIST_TOKEN_ENCRYPTION_KEY=... (optional; encrypts AniList access tokens at rest, defaults to BETTER_AUTH_SECRET)
 
 # Inngest
 INNGEST_DEV=1
@@ -58,12 +60,13 @@ UPSTASH_REDIS_REST_TOKEN=...
 
 ## AniList Integration
 - **Purpose**: Connect a user's AniList account to sync list changes, import entries, browse the catalog, and read notifications.
-- **Auth flow**: OAuth2 Authorization Code Grant. AniList returns only a long-lived access token (no refresh token, no profile/email), so AniList is a *linked account*, not a login method. Identity is fetched via the `Viewer` GraphQL query.
+- **Auth flow**: OAuth2 Authorization Code Grant with CSRF `state` cookie verification. AniList returns only a long-lived access token (no refresh token, no profile/email), so AniList is a *linked account*, not a login method. Identity is fetched via the `Viewer` GraphQL query.
 - **Register an app**: https://anilist.co/settings/developer
   - Set redirect URI to `${BETTER_AUTH_URL}/api/anilist/callback`
 - **Server lib**: `lib/anilist/`
-  - `client.ts`: GraphQL fetcher with rate-limit retry + the Redis/Next cache boundary.
-  - `oauth.ts`: Auth URL generator and token exchange.
+  - `client.ts`: GraphQL fetcher with rate-limit retry, React `cache()` request deduplication, and the Redis/Next cache boundary.
+  - `oauth.ts`: Auth URL generator (with CSRF state) and token exchange.
+  - `token-crypto.ts`: AES-256-GCM encryption/decryption for stored access tokens (backwards-compatible with legacy plaintext rows).
   - `mapping.ts`: Status/type transforms between local DB and AniList (`pickTitle`, `pickTotal`, etc.).
   - `importer.ts`: Core logic for importing public lists or connected account entries.
   - `notifications.ts`: Notification feed (union query with inline fragments; `resetNotificationCount` is how unread is cleared — there is no mutation).
@@ -76,7 +79,7 @@ UPSTASH_REDIS_REST_TOKEN=...
   - `actions/notifications.ts`: Notification feed fetch + unread count.
   - `actions/export.ts`: Export the local library or the connected AniList collection.
 - **Schema**:
-  - `anilist_account`: Access tokens and AniList user details (one row per user).
+  - `anilist_account`: Encrypted access tokens and AniList user details (one row per user).
   - `media`: `anilistMediaId`, `anilistListEntryId`, and sync fields (`anilistSyncStatus`, `anilistSyncError`, `anilistSyncedAt`, `anilistUpdatedAt`).
   - `anilist_import_job`: Status and logs of background imports.
 - **Rate limits**: AniList allows 90 req/min normally (can degrade). The client retries with backoff on 429; bulk imports throttle between requests.
@@ -95,7 +98,6 @@ UPSTASH_REDIS_REST_TOKEN=...
   - `syncMediaToAniList` (`sync-media-to-anilist`): Debounced (2s) and throttled sync of created/updated entries to AniList.
   - `deleteMediaFromAniList` (`delete-media-from-anilist`): Throttled deletion of entries on AniList.
   - `runAniListImport` (`run-anilist-import`): Async processing of public or connected list imports.
-  - `addMediaEntry` (`add-media-entry`): Idempotent media row creation, so rapid clicks can't duplicate.
 
 ## Project Structure
 ```
@@ -201,17 +203,16 @@ Defined in `components/keyboard-shortcuts-dialog.tsx`:
 - **Forms**: React Hook Form + Zod resolvers (`@hookform/resolvers/zod`)
 - **UI**: Shadcn components in `components/ui/`, custom in `components/`
 - **State**: Zustand store in `store/media-store.ts`; SWR for read hooks in `hooks/`
-- **Icons**: Lucide React + Tabler Icons
+- **Icons**: Lucide React
 - **Date**: date-fns
-- **Charts**: Recharts
 - **Toasts**: Sonner
-- **Carousels/rails**: Embla (`components/ui/carousel.tsx`) and horizontal scroll rails
+- **Rails**: Horizontal scroll rails (`components/home/rail-scroller.tsx`)
 
 ## CI/CD Notes
-- No CI config in repo
+- GitHub Actions CI in `.github/workflows/ci.yml` (runs `typecheck`, `lint`, `test`)
 - Build command: `bun run build`
 - Runs on Node 20+ (Next.js 16 requirement)
-- `next.config.ts` allows remote images from any host
+- `next.config.ts` restricts remote images to HTTPS on known anime/manga CDNs (`**.anilist.co`, `cdn.myanimelist.net`, `media.kitsu.app`, `media.kitsu.io`)
 
 ## Common Tasks
 - Add shadcn component: `bunx shadcn@latest add <component>`

@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   },
 };
 
-/** Without this, mobile browsers assume a ~980px desktop layout and scale the whole page down   every responsive break. */
+/** Ensure mobile browsers use the actual viewport width so responsive breakpoints work properly. */
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

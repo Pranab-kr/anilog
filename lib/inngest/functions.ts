@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { NonRetriableError } from "inngest";
 import { db } from "@/lib/db";
 import { inngest } from "@/lib/inngest/client";
 import { anilistAccount, anilistImportJob, media } from "@/schema/media-schema";
@@ -8,8 +9,18 @@ import {
   importForAniListUser,
   importPublicListForUser,
 } from "@/lib/anilist/importer";
+import { decryptAniListToken } from "@/lib/anilist/token-crypto";
 
 import type { MediaStatus } from "@/actions/media";
+
+async function loadDecryptedAccessToken(userId: string): Promise<string | null> {
+  const [account] = await db
+    .select({ accessToken: anilistAccount.accessToken })
+    .from(anilistAccount)
+    .where(eq(anilistAccount.userId, userId));
+
+  return account ? decryptAniListToken(account.accessToken) : null;
+}
 
 export const syncMediaToAniList = inngest.createFunction(
   {
@@ -37,25 +48,33 @@ export const syncMediaToAniList = inngest.createFunction(
       userId: string;
     };
 
-    const row = await step.run("load media and account", async () => {
-      const [mediaRow] = await db
-        .select()
+    // Never return accessToken from a step — Inngest persists step outputs in logs.
+    const mediaRow = await step.run("load media", async () => {
+      const [row] = await db
+        .select({
+          id: media.id,
+          anilistMediaId: media.anilistMediaId,
+          status: media.status,
+          progress: media.progress,
+          rewatchCount: media.rewatchCount,
+          rating: media.rating,
+          notes: media.notes,
+        })
         .from(media)
         .where(and(eq(media.id, mediaId), eq(media.userId, userId)));
 
-      if (!mediaRow?.anilistMediaId) return null;
+      if (!row?.anilistMediaId) return null;
 
       const [account] = await db
-        .select()
+        .select({ id: anilistAccount.id })
         .from(anilistAccount)
         .where(eq(anilistAccount.userId, userId));
 
       if (!account) return null;
-
-      return { mediaRow, accessToken: account.accessToken };
+      return row;
     });
 
-    if (!row) return { skipped: true };
+    if (!mediaRow) return { skipped: true };
 
     await step.run("mark syncing", async () => {
       await db
@@ -63,25 +82,29 @@ export const syncMediaToAniList = inngest.createFunction(
         .set({
           anilistSyncStatus: "syncing",
           anilistSyncError: null,
-          updatedAt: new Date(),
         })
         .where(and(eq(media.id, mediaId), eq(media.userId, userId)));
     });
 
     try {
       const entryId = await step.run("save anilist entry", async () => {
+        const accessToken = await loadDecryptedAccessToken(userId);
+        if (!accessToken) return null;
+
         return saveMediaListEntry(
           {
-            mediaId: row.mediaRow.anilistMediaId as number,
-            status: localStatusToAnilist(row.mediaRow.status as MediaStatus),
-            progress: row.mediaRow.progress,
-            repeat: row.mediaRow.rewatchCount,
-            score: row.mediaRow.rating ?? undefined,
-            notes: row.mediaRow.notes ?? undefined,
+            mediaId: mediaRow.anilistMediaId as number,
+            status: localStatusToAnilist(mediaRow.status as MediaStatus),
+            progress: mediaRow.progress,
+            repeat: mediaRow.rewatchCount,
+            score: mediaRow.rating ?? undefined,
+            notes: mediaRow.notes ?? undefined,
           },
-          row.accessToken,
+          accessToken,
         );
       });
+
+      if (entryId === null) return { skipped: true };
 
       await step.run("mark synced", async () => {
         await db
@@ -91,7 +114,6 @@ export const syncMediaToAniList = inngest.createFunction(
             anilistSyncStatus: "synced",
             anilistSyncError: null,
             anilistSyncedAt: new Date(),
-            updatedAt: new Date(),
           })
           .where(and(eq(media.id, mediaId), eq(media.userId, userId)));
       });
@@ -105,7 +127,6 @@ export const syncMediaToAniList = inngest.createFunction(
             anilistSyncStatus: "failed",
             anilistSyncError:
               error instanceof Error ? error.message : "AniList sync failed",
-            updatedAt: new Date(),
           })
           .where(and(eq(media.id, mediaId), eq(media.userId, userId)));
       });
@@ -131,21 +152,14 @@ export const deleteMediaFromAniList = inngest.createFunction(
       anilistListEntryId: number;
     };
 
-    const account = await step.run("load account", async () => {
-      const [row] = await db
-        .select()
-        .from(anilistAccount)
-        .where(eq(anilistAccount.userId, userId));
-      return row;
+    const deleted = await step.run("delete anilist entry", async () => {
+      const accessToken = await loadDecryptedAccessToken(userId);
+      if (!accessToken) return false;
+      await deleteMediaListEntry(anilistListEntryId, accessToken);
+      return true;
     });
 
-    if (!account) return { skipped: true };
-
-    await step.run("delete anilist entry", async () => {
-      await deleteMediaListEntry(anilistListEntryId, account.accessToken);
-    });
-
-    return { deleted: true };
+    return deleted ? { deleted: true } : { skipped: true };
   },
 );
 
@@ -187,7 +201,10 @@ export const runAniListImport = inngest.createFunction(
         }
 
         const [account] = await db
-          .select()
+          .select({
+            anilistUserId: anilistAccount.anilistUserId,
+            accessToken: anilistAccount.accessToken,
+          })
           .from(anilistAccount)
           .where(eq(anilistAccount.userId, userId));
 
@@ -198,7 +215,7 @@ export const runAniListImport = inngest.createFunction(
         const importResult = await importForAniListUser(
           userId,
           account.anilistUserId,
-          account.accessToken,
+          decryptAniListToken(account.accessToken),
         );
 
         return { ...importResult, anilistUserId: account.anilistUserId };
@@ -223,105 +240,26 @@ export const runAniListImport = inngest.createFunction(
       });
 
       if (!result.success) {
-        throw new Error(result.error ?? "Import failed");
+        throw new NonRetriableError(result.error ?? "Import failed");
       }
 
       return { imported: result.data?.imported ?? 0, updated: result.data?.skipped ?? 0 };
     } catch (error) {
-      await step.run("mark import failed", async () => {
-        await db
-          .update(anilistImportJob)
-          .set({
-            status: "failed",
-            error: error instanceof Error ? error.message : "Import failed",
-            completedAt: new Date(),
-            updatedAt: new Date(),
-          })
-          .where(and(eq(anilistImportJob.id, jobId), eq(anilistImportJob.userId, userId)));
-      });
+      if (!(error instanceof NonRetriableError)) {
+        await step.run("mark import failed", async () => {
+          await db
+            .update(anilistImportJob)
+            .set({
+              status: "failed",
+              error: error instanceof Error ? error.message : "Import failed",
+              completedAt: new Date(),
+              updatedAt: new Date(),
+            })
+            .where(and(eq(anilistImportJob.id, jobId), eq(anilistImportJob.userId, userId)));
+        });
+      }
       throw error;
     }
-  },
-);
-
-export const addMediaEntry = inngest.createFunction(
-  {
-    id: "add-media-entry",
-    triggers: [{ event: "media/add.requested" }],
-    // Dedupe rapid double-clicks on the same AniList media by the same user
-    idempotency: "event.data.userId + '-' + string(event.data.anilistMediaId ?? event.data.title)",
-  },
-  async ({ event, step }) => {
-    const payload = event.data as {
-      userId: string;
-      title: string;
-      type: "anime" | "manga";
-      status: string;
-      coverImage: string | null;
-      total: number | null;
-      anilistMediaId: number | null;
-    };
-
-    const created = await step.run("insert media row", async () => {
-      // Duplicate check by anilistMediaId
-      if (payload.anilistMediaId) {
-        const [existing] = await db
-          .select({ id: media.id, title: media.title })
-          .from(media)
-          .where(
-            and(
-              eq(media.userId, payload.userId),
-              eq(media.anilistMediaId, payload.anilistMediaId),
-            ),
-          );
-        if (existing) return { skipped: true, reason: "duplicate_anilist_id" };
-      }
-
-      // Duplicate check by title and type
-      const [existingByTitle] = await db
-        .select({ id: media.id })
-        .from(media)
-        .where(
-          and(
-            eq(media.userId, payload.userId),
-            eq(media.title, payload.title),
-            eq(media.type, payload.type),
-          ),
-        );
-      if (existingByTitle) return { skipped: true, reason: "duplicate_title" };
-
-      const [row] = await db
-        .insert(media)
-        .values({
-          title: payload.title,
-          type: payload.type,
-          status: payload.status as import("@/actions/media").MediaStatus,
-          coverImage: payload.coverImage,
-          progress: 0,
-          total: payload.total,
-          userId: payload.userId,
-          anilistMediaId: payload.anilistMediaId,
-          anilistSyncStatus: payload.anilistMediaId ? "pending" : "idle",
-        })
-        .returning();
-
-      return { inserted: true, mediaId: row.id };
-    });
-
-    if ("skipped" in created && created.skipped) {
-      return created;
-    }
-
-    if ("inserted" in created && created.mediaId && payload.anilistMediaId) {
-      await step.run("enqueue anilist sync", async () => {
-        await inngest.send({
-          name: "anilist/media.sync.requested",
-          data: { userId: payload.userId, mediaId: created.mediaId as string },
-        });
-      });
-    }
-
-    return created;
   },
 );
 
@@ -329,5 +267,4 @@ export const functions = [
   syncMediaToAniList,
   deleteMediaFromAniList,
   runAniListImport,
-  addMediaEntry,
 ];

@@ -15,7 +15,8 @@ export async function searchAniList(
   }
 
   try {
-    const results = await searchMedia(trimmed, type, perPage);
+    const safePerPage = Math.min(25, Math.max(1, Math.trunc(perPage) || 10));
+    const results = await searchMedia(trimmed, type, safePerPage);
     return { success: true, data: results };
   } catch (error) {
     console.error("AniList search error:", error);

@@ -139,12 +139,10 @@ export function MediaList() {
 		totalPages,
 		setPage,
 		fetchMedia,
-		getFilteredMedia,
+		media: pageItems,
 		activeMediaType,
 	} = useMediaStore();
 	const [draftQuery, setDraftQuery] = useState(searchQuery);
-
-	const pageItems = getFilteredMedia();
 	const { airingInfo } = useMediaAiringInfo(
 		pageItems.flatMap((item) =>
 			item.type === "anime" && item.anilistMediaId !== null

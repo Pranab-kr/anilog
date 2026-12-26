@@ -47,7 +47,7 @@ export default async function HomePage() {
   const currentYear = now.getFullYear();
   const next = nextSeasonOf(now);
 
-  // Each rail is its own Suspense boundary so Next streams them independently: // the header and page frame paint at...
+  // Each rail has its own Suspense boundary so slow AniList calls stream independently without blocking the shell.
   return (
     <AppShell>
       <AppHeader userName={session.user.name} />

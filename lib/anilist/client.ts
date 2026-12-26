@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cacheGet, cacheSet, hashKey, isCacheEnabled } from "@/lib/cache";
 import type {
   AniListCollection,
@@ -13,7 +14,8 @@ import type {
 /** Minimal AniList GraphQL client. */
 
 const ANILIST_ENDPOINT = "https://graphql.anilist.co";
-const MAX_RETRIES = 4;
+const MAX_RETRIES = 3;
+const MAX_RETRY_AFTER_MS = 5_000;
 
 export class AniListError extends Error {
   constructor(
@@ -36,6 +38,46 @@ export interface AniListFetchOptions {
   revalidate?: number;
 }
 
+/**
+ * Per-request memoization for public cacheable POST queries.
+ * Next.js only deduplicates GET fetches automatically, so React.cache() prevents
+ * parallel Server Components on the same render (e.g. Spotlight + TrendingAnimeRail)
+ * from hitting AniList twice.
+ */
+const memoizedPublicFetch = cache(
+  async (
+    query: string,
+    variablesJson: string,
+    revalidate: number,
+  ): Promise<unknown> => {
+    const cacheKey = isCacheEnabled
+      ? `anilist:q${hashKey(query + variablesJson)}`
+      : null;
+
+    if (cacheKey) {
+      const hit = await cacheGet<unknown>(cacheKey);
+      if (hit !== null) return hit;
+    }
+
+    const data = await anilistFetchUncached<unknown>(
+      query,
+      JSON.parse(variablesJson) as Record<string, unknown>,
+      {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      { next: { revalidate } },
+    );
+
+    if (cacheKey) {
+      // Awaited, not fire-and-forget, so serverless runtimes don't freeze before the write finishes.
+      await cacheSet(cacheKey, data, revalidate);
+    }
+
+    return data;
+  },
+);
+
 /** Low-level GraphQL request with retry/backoff on rate limiting. */
 export async function anilistFetch<T>(
   query: string,
@@ -43,38 +85,25 @@ export async function anilistFetch<T>(
   accessToken?: string,
   options: AniListFetchOptions = {},
 ): Promise<T> {
+  // Never cache authenticated responses — they are per-user.
+  const cacheable = options.revalidate !== undefined && !accessToken;
+  if (cacheable && options.revalidate !== undefined) {
+    return (await memoizedPublicFetch(
+      query,
+      JSON.stringify(variables),
+      options.revalidate,
+    )) as T;
+  }
+
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json",
   };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
-  // Never cache authenticated responses — they are per-user.
-  const cacheable = options.revalidate !== undefined && !accessToken;
-
-  const cacheOption = cacheable
-    ? { next: { revalidate: options.revalidate } }
-    : { cache: "no-store" as const };
-
-  // Redis tier   same eligibility rule as the Next.js data cache above, so // authenticated reads, mutations, and se...
-  const cacheKey =
-    cacheable && isCacheEnabled
-      ? `anilist:q${hashKey(query + JSON.stringify(variables))}`
-      : null;
-
-  if (cacheKey) {
-    const hit = await cacheGet<T>(cacheKey);
-    if (hit !== null) return hit;
-  }
-
-  const data = await anilistFetchUncached<T>(query, variables, headers, cacheOption);
-
-  if (cacheKey && options.revalidate !== undefined) {
-    // Awaited, not fire-and-forget: on serverless the instance can be frozen // the moment the response is returned, w...
-    await cacheSet(cacheKey, data, options.revalidate);
-  }
-
-  return data;
+  return anilistFetchUncached<T>(query, variables, headers, {
+    cache: "no-store",
+  });
 }
 
 /** The network path: retry/backoff around the actual AniList request. */
@@ -95,20 +124,21 @@ async function anilistFetchUncached<T>(
         ...cacheOption,
       });
 
-      // Rate limited — wait and retry.
+      // Rate limited — wait (capped to avoid serverless timeouts) and retry.
       if (res.status === 429) {
-        const retryAfter = Number(res.headers.get("Retry-After")) || 2 + attempt * 2;
+        const retryAfterSec = Number(res.headers.get("Retry-After")) || 2 + attempt * 2;
+        const retryAfterMs = Math.min(retryAfterSec * 1000, MAX_RETRY_AFTER_MS);
         if (attempt === MAX_RETRIES) {
-          throw new AniListError("AniList rate limit exceeded", 429, retryAfter * 1000);
+          throw new AniListError("AniList rate limit exceeded", 429, retryAfterMs);
         }
-        await sleep(retryAfter * 1000);
+        await sleep(retryAfterMs);
         continue;
       }
 
       if (!res.ok) {
         // 5xx is transient — retry. 4xx (other than 429) is a real error.
         if (res.status >= 500 && attempt < MAX_RETRIES) {
-          await sleep(2 ** attempt * 1000);
+          await sleep(Math.min(2 ** attempt * 1000, MAX_RETRY_AFTER_MS));
           continue;
         }
         let message = `AniList request failed (${res.status})`;
@@ -142,7 +172,7 @@ async function anilistFetchUncached<T>(
       }
       lastError = err;
       if (attempt < MAX_RETRIES) {
-        await sleep(2 ** attempt * 1000);
+        await sleep(Math.min(2 ** attempt * 1000, MAX_RETRY_AFTER_MS));
         continue;
       }
     }
@@ -155,7 +185,7 @@ async function anilistFetchUncached<T>(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/* QUERIES & MUTATIONS Keep selections narrow   only what the app uses. */
+/* QUERIES & MUTATIONS — Keep selections narrow to only what the app uses. */
 
 const MEDIA_FRAGMENT = `
   id
@@ -170,6 +200,7 @@ const MEDIA_FRAGMENT = `
   completedAt { year month day }
   media {
     id
+    idMal
     title { romaji english native }
     type
     coverImage { large medium }
@@ -272,12 +303,13 @@ export async function searchMedia(
   type: AniListMediaType,
   perPage = 10,
 ): Promise<AniListSearchResult[]> {
+  const safePerPage = Math.min(25, Math.max(1, Math.trunc(perPage)));
   const data = await anilistFetch<{
     Page: { media: AniListSearchResult[] };
   }>(
     `query ($search: String!, $type: MediaType!, $perPage: Int!) {
       Page(perPage: $perPage) {
-        media(search: $search, type: $type, sort: SEARCH_MATCH) {
+        media(search: $search, type: $type, sort: SEARCH_MATCH, isAdult: false) {
           id
           title { romaji english native }
           type
@@ -291,7 +323,7 @@ export async function searchMedia(
         }
       }
     }`,
-    { search: term, type, perPage },
+    { search: term, type, perPage: safePerPage },
   );
   return data.Page.media;
 }

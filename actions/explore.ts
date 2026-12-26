@@ -2,7 +2,7 @@
 
 import { anilistFetch } from "@/lib/anilist/client";
 
-/* CACHE TTLs AniList allows ~90 req/min (currently degraded to ~30), and these are public reads shared by every user,. */
+/* Cache TTLs — AniList allows ~90 req/min (can degrade), and these are public reads shared across users. */
 
 /** Charts, seasonal lists, trending — reorder slowly. */
 const CATALOG_TTL = 60 * 60;
@@ -10,6 +10,18 @@ const CATALOG_TTL = 60 * 60;
 const SCHEDULE_TTL = 15 * 60;
 /** Search. */
 const SEARCH_TTL = 5 * 60;
+
+const MAX_PER_PAGE = 50;
+const MAX_PAGE = 500;
+const MAX_SCHEDULE_SPAN_SECONDS = 14 * 24 * 3600;
+
+function clampPage(page: number): number {
+  return Math.min(MAX_PAGE, Math.max(1, Math.trunc(page) || 1));
+}
+
+function clampPerPage(perPage: number): number {
+  return Math.min(MAX_PER_PAGE, Math.max(1, Math.trunc(perPage) || 20));
+}
 
 /** Snap a unix timestamp down to a fixed grid. */
 function bucketedNow(bucketSeconds: number): number {
@@ -21,6 +33,7 @@ function bucketedNow(bucketSeconds: number): number {
 
 export interface ExploreMediaItem {
   id: number;
+  isAdult?: boolean | null;
   title: { romaji: string | null; english: string | null; native: string | null };
   type: "ANIME" | "MANGA" | null;
   format: string | null;
@@ -50,6 +63,7 @@ export interface AiringScheduleItem {
   episode: number;
   media: {
     id: number;
+    isAdult?: boolean | null;
     title: { romaji: string | null; english: string | null };
     coverImage: { large: string | null };
     status: string | null;
@@ -68,6 +82,7 @@ type SortOption =
 
 const EXPLORE_MEDIA_FRAGMENT = `
   id
+  isAdult
   title { romaji english native }
   type
   format
@@ -110,7 +125,7 @@ export async function getSeasonalAnime(
           }
         }
       }`,
-      { season, year, sort: [sort], page, perPage },
+      { season, year, sort: [sort], page: clampPage(page), perPage: clampPerPage(perPage) },
       undefined,
       { revalidate: CATALOG_TTL },
     );
@@ -138,7 +153,7 @@ export async function getTopMedia(
           }
         }
       }`,
-      { type, sort: [sort], page, perPage },
+      { type, sort: [sort], page: clampPage(page), perPage: clampPerPage(perPage) },
       undefined,
       { revalidate: CATALOG_TTL },
     );
@@ -165,7 +180,7 @@ export async function getAiringAnime(
           }
         }
       }`,
-      { page, perPage, sort: [sort] },
+      { page: clampPage(page), perPage: clampPerPage(perPage), sort: [sort] },
       undefined,
       { revalidate: CATALOG_TTL },
     );
@@ -192,7 +207,7 @@ export async function getUpcomingAnime(
           }
         }
       }`,
-      { page, perPage, sort: [sort] },
+      { page: clampPage(page), perPage: clampPerPage(perPage), sort: [sort] },
       undefined,
       { revalidate: CATALOG_TTL },
     );
@@ -219,7 +234,7 @@ export async function getTopMovies(
           }
         }
       }`,
-      { page, perPage, sort: [sort] },
+      { page: clampPage(page), perPage: clampPerPage(perPage), sort: [sort] },
       undefined,
       { revalidate: CATALOG_TTL },
     );
@@ -246,7 +261,7 @@ export async function getPublishingManga(
           }
         }
       }`,
-      { page, perPage, sort: [sort] },
+      { page: clampPage(page), perPage: clampPerPage(perPage), sort: [sort] },
       undefined,
       { revalidate: CATALOG_TTL },
     );
@@ -273,7 +288,7 @@ export async function getUpcomingManga(
           }
         }
       }`,
-      { page, perPage, sort: [sort] },
+      { page: clampPage(page), perPage: clampPerPage(perPage), sort: [sort] },
       undefined,
       { revalidate: CATALOG_TTL },
     );
@@ -310,7 +325,7 @@ export async function getRecentlyAdded(
           }
         }
       }`,
-      { type, page, perPage },
+      { type, page: clampPage(page), perPage: clampPerPage(perPage) },
       undefined,
       { revalidate: CATALOG_TTL },
     );
@@ -326,6 +341,8 @@ export async function getAiringSoon(
   perPage = 20,
 ): Promise<{ success: boolean; data?: ExploreMediaItem[]; error?: string }> {
   try {
+    const safeHours = Math.min(168, Math.max(1, Math.trunc(hours) || 48));
+    const safePerPage = clampPerPage(perPage);
     // Bucketed to the TTL so the window boundaries — and therefore the cache
     // key — hold still for the life of the entry.
     const now = bucketedNow(SCHEDULE_TTL);
@@ -341,18 +358,18 @@ export async function getAiringSoon(
           }
         }
       }`,
-      { from: now, to: now + hours * 3600, perPage },
+      { from: now, to: now + safeHours * 3600, perPage: safePerPage },
       undefined,
       { revalidate: SCHEDULE_TTL },
     );
 
     // A schedule can carry adult media, and the same show can appear twice if it
-    // airs more than once in the window — dedupe by media id.
+    // airs more than once in the window — filter adult titles and dedupe by media id.
     const seen = new Set<number>();
     const items: ExploreMediaItem[] = [];
     for (const schedule of data.Page.airingSchedules) {
       const item = schedule.media;
-      if (!item || seen.has(item.id)) continue;
+      if (!item || item.isAdult || seen.has(item.id)) continue;
       seen.add(item.id);
       items.push(item);
     }
@@ -363,12 +380,18 @@ export async function getAiringSoon(
   }
 }
 
-/** Weekly airing schedule   paginates all pages so we get the full week. */
+/** Weekly airing schedule — paginates up to 8 pages so we get the full week. */
 export async function getAiringSchedule(
   weekStart: number,
   weekEnd: number,
 ): Promise<{ success: boolean; data?: AiringScheduleItem[]; error?: string }> {
   try {
+    const start = Math.trunc(weekStart);
+    const end = Math.min(Math.trunc(weekEnd), start + MAX_SCHEDULE_SPAN_SECONDS);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+      return { success: true, data: [] };
+    }
+
     const all: AiringScheduleItem[] = [];
     let page = 1;
     let hasMore = true;
@@ -387,6 +410,7 @@ export async function getAiringSchedule(
               episode
               media {
                 id
+                isAdult
                 title { romaji english }
                 coverImage { large }
                 status
@@ -394,11 +418,13 @@ export async function getAiringSchedule(
             }
           }
         }`,
-        { weekStart, weekEnd, page },
+        { weekStart: start, weekEnd: end, page },
         undefined,
         { revalidate: SCHEDULE_TTL },
       );
-      all.push(...data.Page.airingSchedules);
+      all.push(
+        ...data.Page.airingSchedules.filter((entry) => !entry.media?.isAdult),
+      );
       hasMore = data.Page.pageInfo.hasNextPage;
       page++;
     }
@@ -419,6 +445,8 @@ export async function exploreSearch(
   const trimmed = term.trim();
   if (!trimmed || trimmed.length < 2) return { success: true, data: [] };
   try {
+    const safePage = clampPage(page);
+    const safePerPage = clampPerPage(perPage);
     let data: { Page: { pageInfo: { hasNextPage: boolean }; media: ExploreMediaItem[] } };
 
     if (type) {
@@ -432,7 +460,7 @@ export async function exploreSearch(
             }
           }
         }`,
-        { search: trimmed, type, page, perPage },
+        { search: trimmed, type, page: safePage, perPage: safePerPage },
         undefined,
         { revalidate: SEARCH_TTL },
       );
@@ -447,7 +475,7 @@ export async function exploreSearch(
             }
           }
         }`,
-        { search: trimmed, page, perPage },
+        { search: trimmed, page: safePage, perPage: safePerPage },
         undefined,
         { revalidate: SEARCH_TTL },
       );

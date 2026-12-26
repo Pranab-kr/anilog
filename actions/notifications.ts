@@ -1,10 +1,10 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { getOptionalUser } from "@/lib/auth-session";
 import { anilistAccount } from "@/schema/media-schema";
+import { decryptAniListToken } from "@/lib/anilist/token-crypto";
 import {
   getNotifications,
   getUnreadCount,
@@ -24,13 +24,13 @@ const DISCONNECTED: NotificationFeed = {
 };
 
 async function getAccessToken(): Promise<string | null> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return null;
+  const user = await getOptionalUser();
+  if (!user) return null;
   const [row] = await db
     .select({ accessToken: anilistAccount.accessToken })
     .from(anilistAccount)
-    .where(eq(anilistAccount.userId, session.user.id));
-  return row?.accessToken ?? null;
+    .where(eq(anilistAccount.userId, user.id));
+  return row ? decryptAniListToken(row.accessToken) : null;
 }
 
 /** Fetch the notification feed. */
@@ -41,8 +41,8 @@ export async function getAniListNotifications(
     const accessToken = await getAccessToken();
     if (!accessToken) return { success: true, data: DISCONNECTED };
 
-    // Read the count before resetting it, or it always comes back as 0.
-    const unreadCount = await getUnreadCount(accessToken);
+    // Read the unread count before resetting only when we're not clearing it.
+    const unreadCount = markRead ? 0 : await getUnreadCount(accessToken);
     const { notifications } = await getNotifications(accessToken, {
       perPage: 15,
       markRead,
@@ -52,7 +52,7 @@ export async function getAniListNotifications(
       success: true,
       data: {
         connected: true,
-        unreadCount: markRead ? 0 : unreadCount,
+        unreadCount,
         notifications,
       },
     };

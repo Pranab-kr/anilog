@@ -19,7 +19,7 @@ export function isAnilistConfigured(): boolean {
 }
 
 /** Build the URL the user visits to authorize the app on AniList. */
-export function buildAuthorizationUrl(): string {
+export function buildAuthorizationUrl(state: string): string {
   const clientId = process.env.ANILIST_CLIENT_ID;
   if (!clientId) throw new Error("ANILIST_CLIENT_ID is not set");
 
@@ -27,6 +27,7 @@ export function buildAuthorizationUrl(): string {
     client_id: clientId,
     redirect_uri: getAnilistRedirectUri(),
     response_type: "code",
+    state,
   });
   return `${AUTHORIZE_URL}?${params.toString()}`;
 }
