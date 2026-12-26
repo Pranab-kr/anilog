@@ -15,6 +15,7 @@ import type { ExploreMediaItem } from "@/actions/explore";
 import { ExploreMediaGrid } from "./explore-media-grid";
 import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
 import { SectionHeader } from "@/components/section-header";
+import { useMobileBreakpoint } from "@/hooks/use-mobile";
 
 type Season = "WINTER" | "SPRING" | "SUMMER" | "FALL";
 type SortOption = "POPULARITY_DESC" | "SCORE_DESC" | "START_DATE" | "END_DATE";
@@ -61,6 +62,8 @@ const START_YEAR = 1990;
 const EMPTY_ITEMS: ExploreMediaItem[] = [];
 
 export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}) {
+  const isMobile = useMobileBreakpoint();
+  const perPage = isMobile === true ? 18 : 30;
   const currentYear = useMemo(() => new Date().getFullYear(), []);
   const years = useMemo(() => {
     const list: number[] = [];
@@ -76,7 +79,10 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
   const [pagedState, setPagedState] = useState<PagedState | null>(null);
   const requestIdRef = useRef(0);
 
-  const cacheKey = `explore-season:${season}:${year}:${sort}`;
+  const cacheKey =
+    isMobile === undefined
+      ? null
+      : `explore-season:${season}:${year}:${sort}:${perPage}`;
 
   const {
     data: firstPage,
@@ -85,7 +91,7 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
   } = useSWR(
     cacheKey,
     async () => {
-      const res = await getSeasonalAnime(season, year, sort, 1);
+      const res = await getSeasonalAnime(season, year, sort, 1, perPage);
       if (!res.success || !res.data) {
         throw new Error(res.error ?? "Failed to load");
       }
@@ -100,13 +106,14 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
     },
   );
 
-  const activePaged = pagedState?.key === cacheKey ? pagedState : null;
+  const activePaged = cacheKey && pagedState?.key === cacheKey ? pagedState : null;
   const items = activePaged ? activePaged.items : (firstPage?.items ?? EMPTY_ITEMS);
   const hasNextPage = activePaged
     ? activePaged.hasNextPage
     : (firstPage?.hasNextPage ?? false);
   const page = activePaged ? activePaged.page : 1;
-  const isLoading = activePaged ? activePaged.isLoading : firstLoading;
+  const isLoading =
+    isMobile === undefined || (activePaged ? activePaged.isLoading : firstLoading);
   const error = activePaged
     ? activePaged.error
     : firstError instanceof Error
@@ -115,6 +122,7 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
 
   const fetchPage = useCallback(
     async (newPage: number, append: boolean) => {
+      if (!cacheKey) return;
       if (newPage === 1 && !append) {
         requestIdRef.current++;
         setPagedState(null);
@@ -132,7 +140,7 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
         error: null,
       });
 
-      const res = await getSeasonalAnime(season, year, sort, newPage);
+      const res = await getSeasonalAnime(season, year, sort, newPage, perPage);
       if (requestId !== requestIdRef.current) return;
 
       if (res.success && res.data) {
@@ -155,7 +163,7 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
         });
       }
     },
-    [cacheKey, hasNextPage, items, page, season, sort, year],
+    [cacheKey, hasNextPage, items, page, perPage, season, sort, year],
   );
 
   const selectedSeasonObj = SEASON_ICONS.find((s) => s.value === season)!;

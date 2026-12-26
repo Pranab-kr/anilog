@@ -15,6 +15,8 @@ interface ExploreMediaCardProps {
   item: ExploreMediaItem;
   /** Passed down from the parent rail/grid so one SWR subscription serves all cards. */
   userStatus?: MediaStatus;
+  /** Passed down from parent breakpoint hook to avoid mounting hidden hover/touch controls. */
+  isMobile?: boolean;
   onAddToList?: (item: ExploreMediaItem) => void;
   className?: string;
 }
@@ -69,6 +71,7 @@ function QuickAction({
 export const ExploreMediaCard = memo(function ExploreMediaCard({
   item,
   userStatus,
+  isMobile,
   onAddToList,
   className,
 }: ExploreMediaCardProps) {
@@ -201,61 +204,67 @@ export const ExploreMediaCard = memo(function ExploreMediaCard({
           </div>
         )}
 
-        {/* Touch devices get one clear add/edit affordance. */}
-        <button
-          type="button"
-          aria-label={userStatus ? `Edit ${title}` : `Add ${title} to list`}
-          title={userStatus ? "Edit entry" : "Add to list"}
-          className="focus-ring-inset absolute right-1.5 top-1.5 z-20 flex size-8 items-center justify-center rounded-full bg-black/70 text-white shadow-md active:scale-90 md:hidden"
-          onClick={(event) => {
-            event.stopPropagation();
-            onAddToList?.(item);
-          }}
-        >
-          {userStatus ? <Pencil className="size-3.5" /> : <Plus className="size-4" />}
-        </button>
+        {/* Touch devices get one clear add/edit affordance; omitted once desktop is confirmed. */}
+        {isMobile !== false && (
+          <button
+            type="button"
+            aria-label={userStatus ? `Edit ${title}` : `Add ${title} to list`}
+            title={userStatus ? "Edit entry" : "Add to list"}
+            className="focus-ring-inset absolute right-1.5 top-1.5 z-20 flex size-8 items-center justify-center rounded-full bg-black/70 text-white shadow-md active:scale-90 md:hidden"
+            onClick={(event) => {
+              event.stopPropagation();
+              onAddToList?.(item);
+            }}
+          >
+            {userStatus ? <Pencil className="size-3.5" /> : <Plus className="size-4" />}
+          </button>
+        )}
 
-        {/* Hover actions. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-0 transition-opacity duration-200 ease-[var(--ease-out-soft)] group-hover:opacity-100 md:block"
-        />
-        <div className="absolute inset-x-0 bottom-0 z-20 hidden translate-y-1 gap-1 p-1.5 opacity-0 transition-[opacity,translate] duration-200 ease-[var(--ease-out-soft)] group-hover:translate-y-0 group-hover:opacity-100 group-hover:transform-gpu md:flex">
-          <QuickAction
-            label="Set to Watching"
-            active={userStatus === "watching"}
-            activeClassName="bg-status-watching text-background hover:bg-status-watching"
-            disabled={isActionLoading}
-            onClick={() => handleQuickAction("watching")}
-          >
-            <Play className="size-3.5 fill-current" />
-          </QuickAction>
-          <QuickAction
-            label="Set to Completed"
-            active={userStatus === "completed"}
-            activeClassName="bg-status-completed text-background hover:bg-status-completed"
-            disabled={isActionLoading}
-            onClick={() => handleQuickAction("completed")}
-          >
-            <Check className="size-3.5" />
-          </QuickAction>
-          <QuickAction
-            label="Plan to Watch"
-            active={userStatus === "plan"}
-            activeClassName="bg-status-plan text-background hover:bg-status-plan"
-            disabled={isActionLoading}
-            onClick={() => handleQuickAction("plan")}
-          >
-            <Calendar className="size-3.5" />
-          </QuickAction>
-          <QuickAction
-            label="Edit entry"
-            disabled={isActionLoading}
-            onClick={() => onAddToList?.(item)}
-          >
-            <Pencil className="size-3.5" />
-          </QuickAction>
-        </div>
+        {/* Desktop hover actions; omitted on touch devices to cut ~1,100+ unused DOM nodes on /home. */}
+        {isMobile !== true && (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-0 transition-opacity duration-200 ease-[var(--ease-out-soft)] group-hover:opacity-100 md:block"
+            />
+            <div className="absolute inset-x-0 bottom-0 z-20 hidden translate-y-1 gap-1 p-1.5 opacity-0 transition-[opacity,translate] duration-200 ease-[var(--ease-out-soft)] group-hover:translate-y-0 group-hover:opacity-100 group-hover:transform-gpu md:flex">
+              <QuickAction
+                label="Set to Watching"
+                active={userStatus === "watching"}
+                activeClassName="bg-status-watching text-background hover:bg-status-watching"
+                disabled={isActionLoading}
+                onClick={() => handleQuickAction("watching")}
+              >
+                <Play className="size-3.5 fill-current" />
+              </QuickAction>
+              <QuickAction
+                label="Set to Completed"
+                active={userStatus === "completed"}
+                activeClassName="bg-status-completed text-background hover:bg-status-completed"
+                disabled={isActionLoading}
+                onClick={() => handleQuickAction("completed")}
+              >
+                <Check className="size-3.5" />
+              </QuickAction>
+              <QuickAction
+                label="Plan to Watch"
+                active={userStatus === "plan"}
+                activeClassName="bg-status-plan text-background hover:bg-status-plan"
+                disabled={isActionLoading}
+                onClick={() => handleQuickAction("plan")}
+              >
+                <Calendar className="size-3.5" />
+              </QuickAction>
+              <QuickAction
+                label="Edit entry"
+                disabled={isActionLoading}
+                onClick={() => onAddToList?.(item)}
+              >
+                <Pencil className="size-3.5" />
+              </QuickAction>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Info */}

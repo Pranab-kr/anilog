@@ -504,6 +504,16 @@
     scrollbar-width: thin;
     scrollbar-color: var(--hairline-strong) transparent;
   }
+  /* Eliminate mobile tap delay and default gray tap flash on rapid taps. */
+  button,
+  a,
+  [role="button"],
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 /* ─── Shared utilities ─────────────────────────────────────────────────────── */

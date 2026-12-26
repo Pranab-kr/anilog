@@ -96,6 +96,7 @@ export function ExploreMediaGrid({
             key={item.id}
             item={item}
             userStatus={statuses[item.id] as MediaStatus | undefined}
+            isMobile={isMobile}
             onAddToList={onAddToList}
           />
         ))}

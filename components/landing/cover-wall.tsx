@@ -83,7 +83,7 @@ export function CoverWall({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none relative select-none overflow-hidden py-2"
+      className="pointer-events-none relative select-none overflow-hidden py-2 [contain:layout_paint]"
       style={{
         /* Feathered on all four edges so the wall dissolves into the page instead of ending on a hard rectangle. */
         maskImage:

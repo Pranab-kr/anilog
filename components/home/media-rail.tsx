@@ -7,6 +7,7 @@ import { ExploreMediaCard } from "@/components/explore/explore-media-card";
 import { RailScroller } from "@/components/home/rail-scroller";
 import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
 import { SectionHeader } from "@/components/section-header";
+import { useMobileBreakpoint } from "@/hooks/use-mobile";
 import { useUserMediaStatuses } from "@/hooks/use-user-media-statuses";
 
 interface MediaRailProps {
@@ -30,6 +31,7 @@ export function MediaRail({
   const [selectedItem, setSelectedItem] = useState<ExploreMediaItem | null>(
     null,
   );
+  const isMobile = useMobileBreakpoint();
   const { statuses } = useUserMediaStatuses();
 
   if (items.length === 0) return null;
@@ -49,6 +51,7 @@ export function MediaRail({
             key={item.id}
             item={item}
             userStatus={statuses[item.id] as MediaStatus | undefined}
+            isMobile={isMobile}
             onAddToList={setSelectedItem}
             className="w-[124px] shrink-0 snap-start sm:w-[158px]"
           />

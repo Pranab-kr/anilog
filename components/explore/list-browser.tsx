@@ -11,6 +11,7 @@ import {
 } from "./sort-drawer";
 import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
 import { SectionHeader } from "@/components/section-header";
+import { useMobileBreakpoint } from "@/hooks/use-mobile";
 
 export type ListSort = "POPULARITY_DESC" | "SCORE_DESC" | "TRENDING_DESC" | "START_DATE_DESC";
 
@@ -60,6 +61,8 @@ export function ListBrowser({
   defaultSort,
   initialSort,
 }: ListBrowserProps) {
+  const isMobile = useMobileBreakpoint();
+  const perPage = isMobile === true ? 18 : 30;
   const [sort, setSort] = useState<ListSort | undefined>(
     initialSort ?? defaultSort,
   );
@@ -68,7 +71,10 @@ export function ListBrowser({
   const [pagedState, setPagedState] = useState<PagedState | null>(null);
   const requestIdRef = useRef(0);
 
-  const cacheKey = `explore-list:${mediaType}:${title}:${sort ?? "default"}`;
+  const cacheKey =
+    isMobile === undefined
+      ? null
+      : `explore-list:${mediaType}:${title}:${sort ?? "default"}:${perPage}`;
 
   const {
     data: firstPage,
@@ -77,7 +83,7 @@ export function ListBrowser({
   } = useSWR(
     cacheKey,
     async () => {
-      const res = await fetchFn(1, 30, sort);
+      const res = await fetchFn(1, perPage, sort);
       if (!res.success || !res.data) {
         throw new Error(res.error ?? "Failed to load");
       }
@@ -92,13 +98,14 @@ export function ListBrowser({
     },
   );
 
-  const activePaged = pagedState?.key === cacheKey ? pagedState : null;
+  const activePaged = cacheKey && pagedState?.key === cacheKey ? pagedState : null;
   const items = activePaged ? activePaged.items : (firstPage?.items ?? EMPTY_ITEMS);
   const hasNextPage = activePaged
     ? activePaged.hasNextPage
     : (firstPage?.hasNextPage ?? false);
   const page = activePaged ? activePaged.page : 1;
-  const isLoading = activePaged ? activePaged.isLoading : firstLoading;
+  const isLoading =
+    isMobile === undefined || (activePaged ? activePaged.isLoading : firstLoading);
   const error = activePaged
     ? activePaged.error
     : firstError instanceof Error
@@ -107,6 +114,7 @@ export function ListBrowser({
 
   const fetchPage = useCallback(
     async (newPage: number, append: boolean) => {
+      if (!cacheKey) return;
       if (newPage === 1 && !append) {
         requestIdRef.current++;
         setPagedState(null);
@@ -124,7 +132,7 @@ export function ListBrowser({
         error: null,
       });
 
-      const res = await fetchFn(newPage, 30, sort);
+      const res = await fetchFn(newPage, perPage, sort);
       if (requestId !== requestIdRef.current) return;
 
       if (res.success && res.data) {
@@ -147,7 +155,7 @@ export function ListBrowser({
         });
       }
     },
-    [cacheKey, fetchFn, hasNextPage, items, page, sort],
+    [cacheKey, fetchFn, hasNextPage, items, page, perPage, sort],
   );
 
   return (

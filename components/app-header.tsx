@@ -43,7 +43,7 @@ export function AppHeader({ userName, title }: AppHeaderProps) {
 
       <header
         className={cn(
-          "sticky top-0 z-50 w-full border-b bg-app-shell/92 backdrop-blur-md",
+          "sticky top-0 z-50 w-full border-b bg-app-shell/98 md:bg-app-shell/92 md:backdrop-blur-md",
           /* The chrome is earned, not permanent. */
           "transition-[border-color,box-shadow] duration-200 ease-[var(--ease-out-soft)]",
           scrolled

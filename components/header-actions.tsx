@@ -263,10 +263,10 @@ export function HeaderActions() {
 					</nav>
 				)}
 
-				<div className="mx-1 hidden h-5 w-px bg-hairline-strong sm:block" />
+				<div className="mx-1 hidden h-5 w-px bg-hairline-strong md:block" />
 				<NotificationBell />
 				<ThemeSelector />
-				<div className="hidden sm:block">
+				<div className="hidden md:block">
 					<Tooltip>
 						<TooltipTrigger
 							render={

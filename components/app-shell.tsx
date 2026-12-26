@@ -15,7 +15,7 @@ export function AppShell({
         className={cn(
           // The bottom padding clears the fixed `MobileNav` bar so the last row
           // of content is reachable rather than sitting under it.
-          "app-shell mx-auto min-h-screen w-full max-w-[80rem] pb-[calc(3.75rem+env(safe-area-inset-bottom))] sm:pb-0",
+          "app-shell mx-auto min-h-screen w-full max-w-[80rem] pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0",
           className,
         )}
       >

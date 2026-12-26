@@ -7,7 +7,7 @@ import { ThemeSelector } from "@/components/theme-selector";
 /** Landing header. */
 export function LandingHeader() {
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/90 backdrop-blur-md">
+    <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/98 md:bg-background/90 md:backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
         <Link
           href="/"
