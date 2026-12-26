@@ -1,9 +1,8 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { PageFrame } from "@/components/page-frame";
 import { SettingsForm } from "@/components/settings-form";
-import { auth } from "@/lib/auth";
+import { getOptionalUser } from "@/lib/auth-session";
 import { AppShell } from "@/components/app-shell";
 
 export const metadata = {
@@ -13,17 +12,15 @@ export const metadata = {
 };
 
 export default async function SettingsPage() {
-	const session = await auth.api.getSession({
-		headers: await headers(),
-	});
+	const user = await getOptionalUser();
 
-	if (!session) {
+	if (!user) {
 		redirect("/login");
 	}
 
 	return (
 		<AppShell>
-			<AppHeader userName={session.user.name} title="Settings" />
+			<AppHeader userName={user.name} title="Settings" />
 			<PageFrame>
 				<SettingsForm />
 			</PageFrame>

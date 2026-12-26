@@ -57,9 +57,6 @@ export function YearStrip({ years, value, onChange }: YearStripProps) {
       <div
         ref={scrollerRef}
         onWheel={handleWheel}
-        // The onWheel handler maps vertical wheel to horizontal scroll here;
-        // Lenis would otherwise consume the event before it reaches us.
-        data-lenis-prevent
         className="no-scrollbar flex flex-1 gap-2 overflow-x-auto pb-1"
       >
         {years.map((y) => (

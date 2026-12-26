@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getOptionalUser } from "@/lib/auth-session";
 import { AppHeader } from "@/components/app-header";
 import { ExploreHub } from "@/components/explore/explore-hub";
 import { PageFrame } from "@/components/page-frame";
@@ -14,12 +13,12 @@ export const metadata = {
 };
 
 export default async function ExplorePage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
+  const user = await getOptionalUser();
+  if (!user) redirect("/login");
 
   return (
     <AppShell>
-      <AppHeader userName={session.user.name} />
+      <AppHeader userName={user.name} />
       <PageFrame>
         <Suspense>
           <ExploreHub />

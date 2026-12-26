@@ -10,12 +10,12 @@ import {
 	Tv,
 } from "lucide-react";
 import { motion } from "motion/react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MediaType } from "@/actions/media";
-import { AddMediaModal } from "@/components/add-media-modal";
-import { KeyboardShortcutsDialog } from "@/components/keyboard-shortcuts-dialog";
+import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
 import { NotificationBell } from "@/components/notification-bell";
 import { ThemeSelector } from "@/components/theme-selector";
 import { buttonVariants } from "@/components/ui/button";
@@ -29,6 +29,14 @@ import { cn } from "@/lib/utils";
 import { SPRING_MARKER } from "@/lib/motion";
 import { useMobileBreakpoint } from "@/hooks/use-mobile";
 import { useMediaStore } from "@/store/media-store";
+
+const LazyKeyboardShortcutsDialog = dynamic(
+	() =>
+		import("@/components/keyboard-shortcuts-dialog").then(
+			(m) => m.KeyboardShortcutsDialog,
+		),
+	{ ssr: false },
+);
 
 const GO_SEQUENCE_TIMEOUT = 900;
 
@@ -255,10 +263,10 @@ export function HeaderActions() {
 					</nav>
 				)}
 
-				<div className="mx-1 hidden h-5 w-px bg-hairline-strong sm:block" />
+				<div className="mx-1 hidden h-5 w-px bg-hairline-strong md:block" />
 				<NotificationBell />
 				<ThemeSelector />
-				<div className="hidden sm:block">
+				<div className="hidden md:block">
 					<Tooltip>
 						<TooltipTrigger
 							render={
@@ -304,15 +312,19 @@ export function HeaderActions() {
 				</Link>
 			</div>
 
-			<AddMediaModal
-				open={searchOpen}
-				onOpenChange={setSearchOpen}
-				defaultType={activeMediaType}
-			/>
-			<KeyboardShortcutsDialog
-				open={shortcutsOpen}
-				onOpenChange={setShortcutsOpen}
-			/>
+			{searchOpen && (
+				<LazyAddMediaModal
+					open={searchOpen}
+					onOpenChange={setSearchOpen}
+					defaultType={activeMediaType}
+				/>
+			)}
+			{shortcutsOpen && (
+				<LazyKeyboardShortcutsDialog
+					open={shortcutsOpen}
+					onOpenChange={setShortcutsOpen}
+				/>
+			)}
 		</>
 	);
 }

@@ -322,7 +322,7 @@ function ModalContent({
     if (res.success) {
       setAddedIds((prev) => new Set(prev).add(result.id));
       toast.success(`Added "${title}" to your list`);
-      void fetchMedia();
+      void fetchMedia({ background: true });
       void mutate("user-media-statuses");
     } else {
       toast.error(res.error ?? "Failed to add entry");
@@ -384,7 +384,7 @@ function ModalContent({
       setIsSubmitting(false);
       if (res.success) {
         toast.success(`Added "${title}" to your list`);
-        void fetchMedia();
+        void fetchMedia({ background: true });
         void mutate("user-media-statuses");
         onClose();
       } else {
@@ -425,7 +425,6 @@ function ModalContent({
     return (
       <form
         onSubmit={handleSaveDirect}
-        data-lenis-prevent
         className="flex max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-y-auto"
       >
         <DialogHeader className="min-w-0 border-b px-4 pb-4 pt-5 pr-12 sm:px-5 sm:pr-12">
@@ -673,7 +672,6 @@ function ModalContent({
 
       {/* Results */}
       <div
-        data-lenis-prevent
         className="min-h-[220px] max-h-[min(400px,55dvh)] overflow-y-auto px-4 pb-5 sm:px-5"
       >
         {searching && (

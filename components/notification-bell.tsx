@@ -62,7 +62,7 @@ export function NotificationBell() {
             No notifications yet
           </p>
         ) : (
-          <ul data-lenis-prevent className="max-h-96 overflow-y-auto py-1">
+          <ul className="max-h-96 overflow-y-auto py-1">
             {notifications.map((item) => (
               <li key={item.id}>
                 <a

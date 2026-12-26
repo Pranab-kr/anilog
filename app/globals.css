@@ -1,8 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* Required by Lenis — sets html/body height and the scroll-lock behavior it toggles via classes. Without it smooth scrolling silently does nothing. */
-@import "lenis/dist/lenis.css";
 
 @custom-variant dark (&:where(.dark, .dark *, .catppuccin, .catppuccin *, .tokyo-night, .tokyo-night *, .dracula, .dracula *, .nord, .nord *, .kanagawa, .kanagawa *, .rose-pine, .rose-pine *, .everforest, .everforest *, .gruvbox, .gruvbox *));
 
@@ -506,6 +504,16 @@
     scrollbar-width: thin;
     scrollbar-color: var(--hairline-strong) transparent;
   }
+  /* Eliminate mobile tap delay and default gray tap flash on rapid taps. */
+  button,
+  a,
+  [role="button"],
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 /* ─── Shared utilities ─────────────────────────────────────────────────────── */
@@ -628,47 +636,30 @@
   position: relative;
 }
 
-/* Hover is suppressed while the page is scrolling.
-
-   The pointer sits still, but the content travels under it, so the browser
-   re-hit-tests every frame and :hover would otherwise walk from one card to the
-   next — which is why scrolling stutters over a rail and not over empty space.
-   pointer-events stops the walk. Verified: mid-scroll the html element carries
-   `lenis lenis-scrolling lenis-smooth`, the cards compute pointer-events: none,
-   and nothing matches :hover.
-
-   transition: none is the other half, and the half that was missing. Losing
-   hover is itself a state change, so suppressing it doesn't cost nothing — it
-   runs every hovered card's full exit: a three-layer blurred box-shadow
-   interpolating (a repaint per frame, and the most expensive property here), a
-   400ms poster zoom unwinding, the scrim and the action bar fading out. That
-   whole burst lands on the first frames of the scroll, and it repeats in
-   reverse when the page settles and hover comes back. Snap those states while
-   scrolling — nobody is looking at the card the pointer just left — and let
-   them animate normally once the page is still. */
-html.lenis-scrolling .hover-idle-while-scrolling > * {
-  pointer-events: none;
+/* Lightweight CSS page entrance — avoids shipping Framer Motion on PageFrame. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
-/* motion-idle-while-scrolling is the transition half on its own, for surfaces
-   that still want to be clickable while the page settles. */
-html.lenis-scrolling .hover-idle-while-scrolling,
-html.lenis-scrolling .hover-idle-while-scrolling *,
-html.lenis-scrolling .motion-idle-while-scrolling,
-html.lenis-scrolling .motion-idle-while-scrolling * {
-  transition: none;
+.animate-page-enter {
+  animation: page-enter 160ms var(--ease-out-soft) both;
 }
 
-/* Lenis's own stylesheet sets `overscroll-behavior: contain` on
-   [data-lenis-prevent-horizontal], which contains BOTH axes. Setting overflow-x
-   also makes the element a vertical scroll container — one with zero scrollable
-   extent — so a vertical touch drag that starts on a card inside a rail gets
-   contained there instead of chaining up to the page, and the finger has to land
-   on empty space for the page to move at all. Contain only the axis the rail
-   actually owns. */
-.lenis [data-lenis-prevent-horizontal] {
-  overscroll-behavior-x: contain;
-  overscroll-behavior-y: auto;
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter {
+    animation: none;
+  }
+}
+
+/* Skip layout and paint for off-screen home rails until they approach the viewport. */
+.cv-auto-rail {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
 }
 
 /* Home spotlight countdown bar. */

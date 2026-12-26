@@ -10,7 +10,6 @@
 - **Background Jobs**: Inngest (AniList sync, deletions, imports, idempotent media creation)
 - **Cache**: Upstash Redis (optional) layered in front of the Next.js data cache
 - **UI**: Shadcn UI (base-mira style) + Base UI + Tailwind CSS v4 + Motion (Framer Motion)
-- **Scroll**: Lenis smooth scroll
 - **Forms**: React Hook Form + Zod
 - **State**: Zustand + SWR
 - **Theming**: next-themes with 10 themes (light, dark, catppuccin, tokyo-night, dracula, nord, kanagawa, rose-pine, everforest, gruvbox)
@@ -111,8 +110,8 @@ app/                    # Next.js App Router pages
 ├── home/               # Discovery home (rails: continue, airing, trending, seasonal)
 ├── settings/           # AniList connection, import, export, danger zone, account
 ├── globals.css         # Tailwind v4 styling + all theme CSS variable blocks
-├── layout.tsx          # Root layout (theme/motion/lenis/SWR providers, Toaster)
-└── page.tsx            # Authenticated library page (redirects to /login)
+├── layout.tsx          # Root layout (theme/motion/SWR providers, Toaster)
+└── page.tsx            # Authenticated library page (SSR-prefetched) or landing page
 actions/                # Server Actions ("use server")
 ├── media.ts            # Library CRUD, paging, progress, airing info, statuses
 ├── anilist*.ts         # Connection, import, search
@@ -126,11 +125,11 @@ components/
 ├── home/               # Continue rail, media rail, rail definitions
 ├── app-shell.tsx       # Centered max-w-[80rem] column wrapping whole routes
 ├── app-header.tsx      # Sticky header (nav, notifications, user)
-├── page-frame.tsx      # Inner padding + page-enter motion
+├── page-frame.tsx      # Inner padding + CSS page-enter fade
 ├── mobile-nav.tsx      # Fixed bottom nav bar (mobile)
 ├── media-*.tsx         # Card, list, tabs
-├── *-modal.tsx         # Add, edit, import, rate-completion
-├── *-provider.tsx      # Theme, motion, lenis, SWR providers
+├── *-modal.tsx         # Add (code-split via LazyAddMediaModal), edit, rate-completion
+├── *-provider.tsx      # Theme, motion, SWR providers
 └── skeletons.tsx       # Loading skeletons (incl. MediaRailSkeleton)
 lib/
 ├── anilist/            # AniList client modules

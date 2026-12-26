@@ -23,7 +23,7 @@ export function RailScroller({
     el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: "smooth" });
   }, []);
 
-  /* No backdrop-blur here: the arrows only become visible on rail hover, so the blur region existed exactly when the cursor was over the cards — and every frame of a Lenis scroll re-blurred it, which is why scrolling stuttered over a rail but not over empty space. bg-app-shell is opaque, so nothing is lost. */
+  /* Opaque background avoids re-blurring scrolling cards beneath hover arrows. */
   const arrowClass =
     "pointer-events-auto hidden size-9 items-center justify-center rounded-full bg-app-shell text-foreground shadow-raised transition-[opacity,scale] duration-200 ease-[var(--ease-out-soft)] focus-ring hover:scale-105 active:scale-95 sm:flex sm:opacity-0 sm:group-hover/rail:opacity-100 sm:focus-visible:opacity-100";
 
@@ -31,11 +31,8 @@ export function RailScroller({
     <div className="group/rail relative">
       <div
         ref={scrollerRef}
-        /* Lenis drives vertical scroll globally and would otherwise swallow the horizontal wheel/trackpad gestures this rail. */
-        data-lenis-prevent-horizontal
-        /* hover-idle-while-scrolling is the other half of that story. */
         className={cn(
-          "no-scrollbar hover-idle-while-scrolling -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-2 sm:mx-0 sm:gap-4 sm:px-0",
+          "no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-2 sm:mx-0 sm:gap-4 sm:px-0",
           className,
         )}
       >

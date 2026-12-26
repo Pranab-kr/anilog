@@ -7,9 +7,10 @@ import { Pencil, Play, Plus, Star } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { ExploreMediaItem } from "@/actions/explore";
 import type { MediaStatus } from "@/actions/media";
-import { AddMediaModal } from "@/components/add-media-modal";
+import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useMobileBreakpoint } from "@/hooks/use-mobile";
 import { useUserMediaStatuses } from "@/hooks/use-user-media-statuses";
 import { DURATION, EASE_SOFT } from "@/lib/motion";
 import { statusDisplayMap } from "@/store/media-store";
@@ -25,9 +26,11 @@ function titleOf(item: ExploreMediaItem) {
 /** The one thing on the home page that isn't a poster in a row. */
 export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
   const shouldReduceMotion = useReducedMotion();
+  const isMobile = useMobileBreakpoint();
   const { statuses, isLoading: statusesLoading } = useUserMediaStatuses();
   const [index, setIndex] = useState(0);
   const [interacting, setInteracting] = useState(false);
+  const [tabHidden, setTabHidden] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const remainingMs = useRef(ADVANCE_MS);
   const startedAt = useRef<number | null>(null);
@@ -35,8 +38,15 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
 
   const count = items.length;
 
-  /* Rotation stops while the dialog is open. */
-  const paused = interacting || addOpen;
+  useEffect(() => {
+    const onVisibilityChange = () => setTabHidden(document.hidden);
+    onVisibilityChange();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
+
+  /* Rotation stops while hovered/focused, modal is open, or tab is hidden. */
+  const paused = interacting || addOpen || tabHidden;
 
   /* Pause and resume from the elapsed dwell time. */
   useEffect(() => {
@@ -93,9 +103,11 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
     item.seasonYear ? String(item.seasonYear) : null,
   ].filter(Boolean) as string[];
 
-  /* Only three backdrops are mounted at a time. */
+  /* Keep backdrop downloads lean: on mobile only mount active + next slide. */
   const isMounted = (i: number) =>
-    i === index || i === (index + 1) % count || i === (index - 1 + count) % count;
+    isMobile === true
+      ? i === index || i === (index + 1) % count
+      : i === index || i === (index + 1) % count || i === (index - 1 + count) % count;
 
   return (
     <>
@@ -131,8 +143,8 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
 
             const backdrop =
               entry.bannerImage ??
-              entry.coverImage.extraLarge ??
-              entry.coverImage.large;
+              entry.coverImage.large ??
+              entry.coverImage.extraLarge;
             if (!backdrop) return null;
 
             return (
@@ -151,6 +163,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                   alt=""
                   fill
                   priority={i === 0}
+                  decoding={i === 0 ? "sync" : "async"}
                   sizes="(max-width: 1280px) 100vw, 1280px"
                   unoptimized
                   /* scale-110 with a blur when we're falling back to the cover: a 2:3 poster stretched across a 16:5 box would otherwis. */
@@ -190,8 +203,8 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
 /* `pb-14` on phones keeps the actions clear of the pips pinned to the bottom-right; there's width for both from `sm` up. */
               className="col-start-1 row-start-1 flex items-end gap-6 p-5 pb-14 sm:p-7"
             >
-              {/* The poster is the depth cue — it's the only element that casts a shadow onto the artwork behind it. Hidden on phones, where the column is too narrow to give both it and the text room. */}
-              {cover && (
+              {/* The poster is the depth cue — it's the only element that casts a shadow onto the artwork behind it. Mounted only on desktop so mobile browsers never download this hidden poster. */}
+              {cover && isMobile === false && (
                 <div className="relative hidden aspect-[2/3] w-[8.5rem] shrink-0 overflow-hidden rounded-xl shadow-raised sm:block">
                   <Image
                     src={cover}
@@ -199,6 +212,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                     aria-hidden="true"
                     fill
                     sizes="136px"
+                    decoding="async"
                     unoptimized
                     className="object-cover"
                   />
@@ -303,15 +317,17 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
         )}
       </motion.section>
 
-      <AddMediaModal
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        defaultType={item.type === "MANGA" ? "manga" : "anime"}
-        prefillAnilistId={item.id}
-        prefillTitle={title}
-        prefillCover={cover ?? undefined}
-        prefillEpisodes={item.episodes ?? item.chapters ?? undefined}
-      />
+      {addOpen && (
+        <LazyAddMediaModal
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          defaultType={item.type === "MANGA" ? "manga" : "anime"}
+          prefillAnilistId={item.id}
+          prefillTitle={title}
+          prefillCover={cover ?? undefined}
+          prefillEpisodes={item.episodes ?? item.chapters ?? undefined}
+        />
+      )}
     </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
+import useSWR from "swr";
 import type { ExploreMediaItem } from "@/actions/explore";
 import { ExploreMediaGrid } from "./explore-media-grid";
 import {
@@ -8,8 +9,9 @@ import {
   SortTriggerButton,
   type SortOptionItem,
 } from "./sort-drawer";
-import { AddMediaModal } from "@/components/add-media-modal";
+import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
 import { SectionHeader } from "@/components/section-header";
+import { useMobileBreakpoint } from "@/hooks/use-mobile";
 
 export type ListSort = "POPULARITY_DESC" | "SCORE_DESC" | "TRENDING_DESC" | "START_DATE_DESC";
 
@@ -31,6 +33,15 @@ type FetchFn = (
   error?: string;
 }>;
 
+interface PagedState {
+  key: string;
+  items: ExploreMediaItem[];
+  hasNextPage: boolean;
+  page: number;
+  isLoading: boolean;
+  error: string | null;
+}
+
 interface ListBrowserProps {
   title: string;
   fetchFn: FetchFn;
@@ -41,6 +52,8 @@ interface ListBrowserProps {
   initialSort?: ListSort;
 }
 
+const EMPTY_ITEMS: ExploreMediaItem[] = [];
+
 export function ListBrowser({
   title,
   fetchFn,
@@ -48,39 +61,102 @@ export function ListBrowser({
   defaultSort,
   initialSort,
 }: ListBrowserProps) {
-  const [items, setItems] = useState<ExploreMediaItem[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [page, setPage] = useState(1);
-  const [selectedItem, setSelectedItem] = useState<ExploreMediaItem | null>(null);
+  const isMobile = useMobileBreakpoint();
+  const perPage = isMobile === true ? 18 : 30;
   const [sort, setSort] = useState<ListSort | undefined>(
     initialSort ?? defaultSort,
   );
+  const [selectedItem, setSelectedItem] = useState<ExploreMediaItem | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
+  const [pagedState, setPagedState] = useState<PagedState | null>(null);
+  const requestIdRef = useRef(0);
 
-  const fetchData = useCallback(
-    async (newPage: number, append = false) => {
-      setIsLoading(true);
-      if (!append) setError(null);
-      const res = await fetchFn(newPage, 30, sort);
-      setIsLoading(false);
-      if (res.success && res.data) {
-        setItems((prev) => (append ? [...prev, ...res.data!] : res.data!));
-        setHasNextPage(res.hasNextPage ?? false);
-        setPage(newPage);
-      } else {
-        setError(res.error ?? "Failed to load");
+  const cacheKey =
+    isMobile === undefined
+      ? null
+      : `explore-list:${mediaType}:${title}:${sort ?? "default"}:${perPage}`;
+
+  const {
+    data: firstPage,
+    error: firstError,
+    isLoading: firstLoading,
+  } = useSWR(
+    cacheKey,
+    async () => {
+      const res = await fetchFn(1, perPage, sort);
+      if (!res.success || !res.data) {
+        throw new Error(res.error ?? "Failed to load");
       }
+      return {
+        items: res.data,
+        hasNextPage: res.hasNextPage ?? false,
+      };
     },
-    [fetchFn, sort],
+    {
+      dedupingInterval: 5 * 60 * 1000,
+      revalidateOnFocus: false,
+    },
   );
 
-  useEffect(() => {
-    setItems([]);
-    fetchData(1, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchFn, sort]);
+  const activePaged = cacheKey && pagedState?.key === cacheKey ? pagedState : null;
+  const items = activePaged ? activePaged.items : (firstPage?.items ?? EMPTY_ITEMS);
+  const hasNextPage = activePaged
+    ? activePaged.hasNextPage
+    : (firstPage?.hasNextPage ?? false);
+  const page = activePaged ? activePaged.page : 1;
+  const isLoading =
+    isMobile === undefined || (activePaged ? activePaged.isLoading : firstLoading);
+  const error = activePaged
+    ? activePaged.error
+    : firstError instanceof Error
+      ? firstError.message
+      : null;
+
+  const fetchPage = useCallback(
+    async (newPage: number, append: boolean) => {
+      if (!cacheKey) return;
+      if (newPage === 1 && !append) {
+        requestIdRef.current++;
+        setPagedState(null);
+        return;
+      }
+
+      const requestId = ++requestIdRef.current;
+      const baseItems = append ? items : [];
+      setPagedState({
+        key: cacheKey,
+        items: baseItems,
+        hasNextPage,
+        page,
+        isLoading: true,
+        error: null,
+      });
+
+      const res = await fetchFn(newPage, perPage, sort);
+      if (requestId !== requestIdRef.current) return;
+
+      if (res.success && res.data) {
+        setPagedState({
+          key: cacheKey,
+          items: append ? [...baseItems, ...res.data] : res.data,
+          hasNextPage: res.hasNextPage ?? false,
+          page: newPage,
+          isLoading: false,
+          error: null,
+        });
+      } else {
+        setPagedState({
+          key: cacheKey,
+          items: baseItems,
+          hasNextPage,
+          page,
+          isLoading: false,
+          error: res.error ?? "Failed to load",
+        });
+      }
+    },
+    [cacheKey, fetchFn, hasNextPage, items, page, perPage, sort],
+  );
 
   return (
     <div className="space-y-5">
@@ -105,12 +181,12 @@ export function ListBrowser({
         error={error}
         hasNextPage={hasNextPage}
         page={page}
-        onLoadMore={() => fetchData(page + 1, true)}
-        onGoToPage={(p) => fetchData(p, false)}
+        onLoadMore={() => void fetchPage(page + 1, true)}
+        onGoToPage={(p) => void fetchPage(p, false)}
         onAddToList={setSelectedItem}
       />
 
-      {defaultSort && (
+      {defaultSort && sortOpen && (
         <SortDrawer
           open={sortOpen}
           onOpenChange={setSortOpen}
@@ -121,7 +197,7 @@ export function ListBrowser({
       )}
 
       {selectedItem && (
-        <AddMediaModal
+        <LazyAddMediaModal
           open={!!selectedItem}
           onOpenChange={(open) => {
             if (!open) setSelectedItem(null);

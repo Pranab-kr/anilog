@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { PageFrame } from "@/components/page-frame";
@@ -17,7 +16,7 @@ import {
   seasonOf,
 } from "@/components/home/rails";
 import { MediaRailSkeleton, SpotlightSkeleton } from "@/components/skeletons";
-import { auth } from "@/lib/auth";
+import { getOptionalUser } from "@/lib/auth-session";
 import { getMediaPage } from "@/actions/media";
 import { AppShell } from "@/components/app-shell";
 
@@ -39,8 +38,8 @@ async function ContinueSection() {
 }
 
 export default async function HomePage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
+  const user = await getOptionalUser();
+  if (!user) redirect("/login");
 
   const now = new Date();
   const currentSeason = seasonOf(now);
@@ -50,7 +49,7 @@ export default async function HomePage() {
   // Each rail has its own Suspense boundary so slow AniList calls stream independently without blocking the shell.
   return (
     <AppShell>
-      <AppHeader userName={session.user.name} />
+      <AppHeader userName={user.name} />
       <PageFrame>
         {/* Three movements, not one list. */}
         <div className="space-y-10 sm:space-y-12">

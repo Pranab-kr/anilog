@@ -4,6 +4,7 @@ import {
   updateMediaProgress,
   deleteMedia,
   type MediaItem,
+  type MediaPage,
   type MediaType,
   type MediaStatus,
   type MediaSort,
@@ -20,6 +21,8 @@ interface MediaStore {
   pageSize: number;
   totalPages: number;
   isLoading: boolean;
+  hasFetched: boolean;
+  isStale: boolean;
   error: string | null;
   activeMediaType: MediaType;
   searchQuery: string;
@@ -32,7 +35,13 @@ interface MediaStore {
   setActiveSort: (sort: MediaSort) => void;
   setPage: (page: number) => void;
 
-  fetchMedia: (options?: { type?: MediaType; page?: number }) => Promise<void>;
+  hydrateInitialPage: (initialPage: MediaPage) => void;
+  markStale: () => void;
+  fetchMedia: (options?: {
+    type?: MediaType;
+    page?: number;
+    background?: boolean;
+  }) => Promise<void>;
   editMedia: (input: UpdateMediaInput) => Promise<{ success: boolean; error?: string }>;
   updateProgress: (id: string, delta: number) => Promise<{ success: boolean; error?: string }>;
   removeMedia: (id: string) => Promise<{ success: boolean; error?: string }>;
@@ -82,11 +91,39 @@ export const useMediaStore = create<MediaStore>((set, get) => {
     pageSize: 24,
     totalPages: 1,
     isLoading: false,
+    hasFetched: false,
+    isStale: false,
     error: null,
     activeMediaType: "anime",
     searchQuery: "",
     activeFilter: "All",
     activeSort: "updatedAt" as MediaSort,
+
+    hydrateInitialPage: (initialPage) => {
+      const state = get();
+      if (
+        state.activeMediaType !== "anime" ||
+        state.activeFilter !== "All" ||
+        state.searchQuery !== "" ||
+        state.page !== 1 ||
+        state.activeSort !== "updatedAt"
+      ) {
+        return;
+      }
+      set({
+        media: initialPage.items,
+        total: initialPage.total,
+        page: initialPage.page,
+        pageSize: initialPage.pageSize,
+        totalPages: initialPage.totalPages,
+        isLoading: false,
+        hasFetched: true,
+        isStale: false,
+        error: null,
+      });
+    },
+
+    markStale: () => set({ isStale: true }),
 
     setActiveMediaType: (type) => {
       flushPendingProgressCommits();
@@ -121,9 +158,14 @@ export const useMediaStore = create<MediaStore>((set, get) => {
 
     fetchMedia: async (options) => {
       const requestId = ++latestFetchId;
-      set({ isLoading: true, error: null });
-
       const state = get();
+      const showSpinner = !(options?.background && state.media.length > 0);
+      if (showSpinner) {
+        set({ isLoading: true, error: null });
+      } else {
+        set({ error: null });
+      }
+
       const result = await getMediaPage({
         type: options?.type ?? state.activeMediaType,
         status: state.activeFilter,
@@ -144,6 +186,8 @@ export const useMediaStore = create<MediaStore>((set, get) => {
           pageSize: result.data.pageSize,
           totalPages: result.data.totalPages,
           isLoading: false,
+          hasFetched: true,
+          isStale: false,
         });
       } else {
         set({ error: result.error || "Failed to fetch media", isLoading: false });
@@ -156,7 +200,7 @@ export const useMediaStore = create<MediaStore>((set, get) => {
       const result = await updateMedia(input);
 
       if (result.success && result.data) {
-        await get().fetchMedia();
+        await get().fetchMedia({ background: true });
         void mutate("user-media-statuses");
         return { success: true };
       } else {
@@ -237,7 +281,7 @@ export const useMediaStore = create<MediaStore>((set, get) => {
       const { page, total, pageSize } = get();
       const totalAfterDelete = Math.max(0, total - 1);
       const maxPage = Math.max(1, Math.ceil(totalAfterDelete / pageSize));
-      await get().fetchMedia({ page: Math.min(page, maxPage) });
+      await get().fetchMedia({ page: Math.min(page, maxPage), background: true });
       void mutate("user-media-statuses");
 
       return { success: true };
