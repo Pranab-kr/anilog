@@ -117,7 +117,6 @@ function EditMediaForm({
 
 	return (
 		<DialogContent
-			data-lenis-prevent
 			className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[520px]"
 		>
 			<form onSubmit={handleSubmit}>

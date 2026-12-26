@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { LenisProvider } from "@/components/lenis-provider";
 import { MotionProvider } from "@/components/motion-provider";
 import { SWRProvider } from "@/components/swr-provider";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -68,12 +67,10 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <MotionProvider>
-            <LenisProvider>
-              <SWRProvider>
-                {children}
-                <Toaster richColors position="bottom-right" />
-              </SWRProvider>
-            </LenisProvider>
+            <SWRProvider>
+              {children}
+              <Toaster richColors position="bottom-right" />
+            </SWRProvider>
           </MotionProvider>
         </ThemeProvider>
       </body>

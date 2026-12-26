@@ -50,7 +50,7 @@ export function LandingHero({ children }: { children?: React.ReactNode }) {
           under the content and never intercepts a click. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[32rem] w-[64rem] max-w-[140vw] -translate-x-1/2 rounded-full bg-primary/10 blur-[120px]"
+        className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[32rem] w-[64rem] max-w-[140vw] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--primary)_16%,transparent),transparent)]"
       />
 
       <div className="mx-auto w-full max-w-6xl px-5 pb-10 pt-16 sm:px-8 sm:pb-14 sm:pt-24">

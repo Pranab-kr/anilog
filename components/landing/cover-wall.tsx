@@ -8,7 +8,7 @@ export interface CoverTile {
 }
 
 /** Tiles per row. */
-const ROW_TILES = 20;
+const ROW_TILES = 14;
 
 /** Narrows an explore result to just what a tile paints. */
 export function toCoverTiles(
@@ -17,8 +17,8 @@ export function toCoverTiles(
 ): CoverTile[] {
   return items
     .flatMap((item) => {
-      /* extraLarge first, despite tiles painting at only 128px. */
-      const cover = item.coverImage.extraLarge ?? item.coverImage.large;
+      // Tiles paint at 96-128px wide; `large` is already sharp at 2x without decoding extraLarge.
+      const cover = item.coverImage.large ?? item.coverImage.extraLarge;
       return cover ? [{ id: item.id, cover }] : [];
     })
     .slice(0, limit);
@@ -46,7 +46,7 @@ function MarqueeRow({
     >
       {[0, 1].map((copy) => (
         <div key={copy} className="flex shrink-0">
-          {tiles.map((tile) => (
+          {tiles.map((tile, index) => (
             /* Spacing is pr-3 on a wrapper rather than gap-3 on the flex rows. */
             <div key={`${copy}-${tile.id}`} className="shrink-0 pr-3">
               <div className="relative aspect-[2/3] w-24 overflow-hidden rounded-lg border border-border/60 bg-muted sm:w-32">
@@ -55,11 +55,10 @@ function MarqueeRow({
                   /* Empty alt, and the wall as a whole is aria-hidden. */
                   alt=""
                   fill
-                  // Fixed tile widths, so the browser never needs a candidate
-                  // wider than the 128px `sm:` size (2x for retina).
                   sizes="128px"
-                  /* Eager, despite most tiles starting offscreen. */
-                  loading="eager"
+                  decoding="async"
+                  unoptimized
+                  loading={copy === 0 && index < 8 ? "eager" : "lazy"}
                   className="object-cover"
                 />
               </div>

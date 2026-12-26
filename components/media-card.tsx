@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { memo, useState } from "react"
+import dynamic from "next/dynamic"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
@@ -19,21 +20,29 @@ import {
   AlertDialogAction,
 } from "@/components/ui/alert-dialog"
 import { useMediaStore, statusDisplayMap } from "@/store/media-store"
-import { EditMediaModal } from "@/components/edit-media-modal"
-import { RateCompletionModal } from "@/components/rate-completion-modal"
 import { toast } from "sonner"
 import type { MediaAiringInfo, MediaItem } from "@/actions/media"
 import Image from "next/image"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { SPRING_COUNTER, SPRING_GENTLE, SPRING_PRESS } from "@/lib/motion"
+
+const LazyEditMediaModal = dynamic(
+  () => import("@/components/edit-media-modal").then((m) => m.EditMediaModal),
+  { ssr: false },
+)
+
+const LazyRateCompletionModal = dynamic(
+  () =>
+    import("@/components/rate-completion-modal").then(
+      (m) => m.RateCompletionModal,
+    ),
+  { ssr: false },
+)
 
 interface MediaCardProps {
   item: MediaItem
   airingInfo?: MediaAiringInfo
 }
 
-export function MediaCard({ item, airingInfo }: MediaCardProps) {
-  const shouldReduceMotion = useReducedMotion()
+export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCardProps) {
   const updateProgress = useMediaStore((state) => state.updateProgress)
   const removeMedia = useMediaStore((state) => state.removeMedia)
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -98,132 +107,115 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
 
   return (
     <>
-      <motion.article
-        whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
-        transition={SPRING_GENTLE}
-        className="h-full"
-      >
+      <article className="h-full transition-[scale] duration-150 ease-[var(--ease-out-soft)] active:scale-[0.99] motion-reduce:active:scale-100">
         <Card className="group h-full min-w-0 gap-0 border-none bg-card/60 py-0 hover:shadow-lift dark:bg-card/30">
           <CardContent className="flex min-h-[168px] p-0 sm:block sm:min-h-0">
-          <div className="relative w-28 shrink-0 overflow-hidden bg-muted sm:aspect-[3/4] sm:w-full">
-            {coverImage ? (
-              <Image
-                src={coverImage}
-                alt={title}
-                fill
-                sizes="(max-width: 639px) 112px, (min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-                className="object-cover transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03] group-hover:transform-gpu"
-              />
-            ) : (
-              <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
-                <span className="text-2xl sm:text-4xl">?</span>
+            <div className="relative w-28 shrink-0 overflow-hidden bg-muted sm:aspect-[3/4] sm:w-full">
+              {coverImage ? (
+                <Image
+                  src={coverImage}
+                  alt={title}
+                  fill
+                  sizes="(max-width: 639px) 112px, (min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
+                  decoding="async"
+                  unoptimized
+                  className="object-cover transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03] group-hover:transform-gpu"
+                />
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
+                  <span className="text-2xl sm:text-4xl">?</span>
+                </div>
+              )}
+              <div className="absolute top-2 left-2 right-2 flex justify-between items-start">
+                <Badge
+                  variant="status"
+                  data-status={status}
+                  className="max-w-[72px] truncate px-1.5 sm:max-w-none sm:px-2"
+                >
+                  {statusDisplayMap[status]}
+                </Badge>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 rounded-full bg-black/50 text-white hover:bg-black/70 sm:size-8"
+                        title="Entry actions"
+                        aria-label={`Actions for ${title}`}
+                      />
+                    }
+                  >
+                    <MoreVertical className="size-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => setIsEditOpen(true)} className="gap-2">
+                      <Edit2 className="size-4" /> Edit Details
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setIsDeleteOpen(true)} className="gap-2 text-destructive">
+                      <Trash2 className="size-4" /> Delete Item
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
-            )}
-            <div className="absolute top-2 left-2 right-2 flex justify-between items-start">
-              {/* The status pill takes its colour from the active theme via --status-color (see the [data-status] rules in globals.c. */}
-              <Badge
-                variant="status"
-                data-status={status}
-                className="max-w-[72px] truncate px-1.5 sm:max-w-none sm:px-2"
-              >
-                {statusDisplayMap[status]}
-              </Badge>
-              <DropdownMenu>
-                {/* render, not a nested <Button>. */}
-                <DropdownMenuTrigger
-                  render={
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col p-3 sm:block sm:space-y-3 sm:p-3.5">
+              <h3 className="min-w-0 overflow-hidden text-body font-semibold leading-tight line-clamp-2 [overflow-wrap:anywhere] sm:min-h-10">
+                {title}
+              </h3>
+
+              {episodesBehind !== null && (
+                <div className="mt-2 flex items-center gap-1.5 text-micro font-medium text-status-watching">
+                  <Radio className="size-3 shrink-0" />
+                  <span>
+                    {episodesBehind > 0
+                      ? `${episodesBehind} ${episodesBehind === 1 ? "episode" : "episodes"} behind`
+                      : "Caught up"}
+                  </span>
+                </div>
+              )}
+
+              <div className="mt-auto space-y-2 pt-3 sm:mt-0 sm:space-y-2 sm:pt-0">
+                <div className="flex items-end justify-between gap-2 text-meta text-muted-foreground">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-baseline font-semibold tabular-nums text-foreground">
+                      <span>{progress}</span>
+                      <span className="font-normal text-muted-foreground">
+                        &nbsp;/ {displayTotal || "?"}
+                      </span>
+                    </div>
+                    {rewatchCount > 0 && (
+                      <div className="flex items-center gap-1 text-[10px]">
+                        <RotateCcw className="size-3" />
+                        <span>{repeatLabel} {rewatchCount}x</span>
+                      </div>
+                    )}
+                    {anilistSyncStatus === "pending" || anilistSyncStatus === "syncing" ? (
+                      <div className="text-[10px] text-muted-foreground">
+                        Syncing
+                      </div>
+                    ) : null}
+                    {anilistSyncStatus === "failed" ? (
+                      <div className="text-[10px] text-destructive">
+                        Sync failed
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1 sm:transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-8 rounded-full bg-black/50 text-white hover:bg-black/70 sm:size-8"
-                      title="Entry actions"
-                      aria-label={`Actions for ${title}`}
-                    />
-                  }
-                >
-                  <MoreVertical className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setIsEditOpen(true)} className="gap-2">
-                    <Edit2 className="size-4" /> Edit Details
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setIsDeleteOpen(true)} className="gap-2 text-destructive">
-                    <Trash2 className="size-4" /> Delete Item
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col p-3 sm:block sm:space-y-3 sm:p-3.5">
-            <h3 className="min-w-0 overflow-hidden text-body font-semibold leading-tight line-clamp-2 [overflow-wrap:anywhere] sm:min-h-10">
-              {title}
-            </h3>
-
-            {episodesBehind !== null && (
-              <div className="mt-2 flex items-center gap-1.5 text-micro font-medium text-status-watching">
-                <Radio className="size-3 shrink-0" />
-                <span>
-                  {episodesBehind > 0
-                    ? `${episodesBehind} ${episodesBehind === 1 ? "episode" : "episodes"} behind`
-                    : "Caught up"}
-                </span>
-              </div>
-            )}
-
-            <div className="mt-auto space-y-2 pt-3 sm:mt-0 sm:space-y-2 sm:pt-0">
-              <div className="flex items-end justify-between gap-2 text-meta text-muted-foreground">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-baseline font-semibold tabular-nums text-foreground">
-                    <span className="relative inline-flex h-[1.25em] min-w-[1ch] overflow-hidden">
-                      <AnimatePresence mode="popLayout" initial={false}>
-                        <motion.span
-                          key={progress}
-                          initial={shouldReduceMotion ? false : { opacity: 0, y: -8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={shouldReduceMotion ? undefined : { opacity: 0, y: 8 }}
-                          transition={shouldReduceMotion ? { duration: 0 } : SPRING_COUNTER}
-                        >
-                          {progress}
-                        </motion.span>
-                      </AnimatePresence>
-                    </span>
-                    <span className="font-normal text-muted-foreground">
-                      &nbsp;/ {displayTotal || "?"}
-                    </span>
-                  </div>
-                  {rewatchCount > 0 && (
-                    <div className="flex items-center gap-1 text-[10px]">
-                      <RotateCcw className="size-3" />
-                      <span>{repeatLabel} {rewatchCount}x</span>
-                    </div>
-                  )}
-                  {anilistSyncStatus === "pending" || anilistSyncStatus === "syncing" ? (
-                    <div className="text-[10px] text-muted-foreground">
-                      Syncing
-                    </div>
-                  ) : null}
-                  {anilistSyncStatus === "failed" ? (
-                    <div className="text-[10px] text-destructive">
-                      Sync failed
-                    </div>
-                  ) : null}
-                </div>
-                <div className="flex shrink-0 items-center gap-1 sm:transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 rounded-full sm:size-7"
-                    onClick={() => handleProgress(-1)}
-                    disabled={progress <= 0}
-                    title="Decrease progress"
-                    aria-label={`Decrease progress for ${title}`}
-                  >
-                    <Minus className="size-3" />
-                  </Button>
-                  <motion.div whileTap={shouldReduceMotion ? undefined : { scale: 0.9 }} transition={SPRING_PRESS}>
+                      className="size-8 rounded-full sm:size-7"
+                      onClick={() => handleProgress(-1)}
+                      disabled={progress <= 0}
+                      title="Decrease progress"
+                      aria-label={`Decrease progress for ${title}`}
+                    >
+                      <Minus className="size-3" />
+                    </Button>
                     <Button
                       size="sm"
-                      className="h-10 min-w-14 rounded-full px-4 text-sm font-semibold sm:size-7 sm:min-w-0 sm:px-0"
+                      className="h-10 min-w-14 rounded-full px-4 text-sm font-semibold active:scale-90 sm:size-7 sm:min-w-0 sm:px-0"
                       onClick={() => handleProgress(1)}
                       disabled={displayTotal ? progress >= displayTotal : false}
                       title="Add one to progress"
@@ -232,65 +224,70 @@ export function MediaCard({ item, airingInfo }: MediaCardProps) {
                       <Plus className="hidden size-3 sm:block" />
                       <span className="sm:hidden">+1</span>
                     </Button>
-                  </motion.div>
+                  </div>
                 </div>
+                <Progress value={progressPercentage} className="h-1.5" />
+                {item.rating != null && (
+                  <div className="flex items-center gap-1 text-meta text-status-paused">
+                    <Star className="size-3 fill-current" />
+                    <span className="font-medium tabular-nums">{item.rating.toFixed(1)}</span>
+                    <span className="text-muted-foreground">/10</span>
+                  </div>
+                )}
               </div>
-              <Progress value={progressPercentage} className="h-1.5" />
-              {item.rating != null && (
-                <div className="flex items-center gap-1 text-meta text-status-paused">
-                  <Star className="size-3 fill-current" />
-                  <span className="font-medium tabular-nums">{item.rating.toFixed(1)}</span>
-                  <span className="text-muted-foreground">/10</span>
-                </div>
-              )}
             </div>
-          </div>
           </CardContent>
         </Card>
-      </motion.article>
+      </article>
 
-      <EditMediaModal
-        item={item}
-        open={isEditOpen}
-        onOpenChange={setIsEditOpen}
-      />
+      {isEditOpen && (
+        <LazyEditMediaModal
+          item={item}
+          open={isEditOpen}
+          onOpenChange={setIsEditOpen}
+        />
+      )}
 
-      <RateCompletionModal
-        item={item}
-        open={isRatingOpen}
-        onOpenChange={setIsRatingOpen}
-      />
+      {isRatingOpen && (
+        <LazyRateCompletionModal
+          item={item}
+          open={isRatingOpen}
+          onOpenChange={setIsRatingOpen}
+        />
+      )}
 
-      <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogMedia className="bg-destructive/10">
-              <Trash2 className="size-4 text-destructive" />
-            </AlertDialogMedia>
-            <AlertDialogTitle>Delete &quot;{title}&quot;?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete this entry from your list.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={handleDelete}
-              disabled={isDeleting}
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="size-4 mr-2 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                "Delete"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {isDeleteOpen && (
+        <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogMedia className="bg-destructive/10">
+                <Trash2 className="size-4 text-destructive" />
+              </AlertDialogMedia>
+              <AlertDialogTitle>Delete &quot;{title}&quot;?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action cannot be undone. This will permanently delete this entry from your list.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                onClick={handleDelete}
+                disabled={isDeleting}
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="size-4 mr-2 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  "Delete"
+                )}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </>
   )
-}
+})

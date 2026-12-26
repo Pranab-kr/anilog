@@ -38,7 +38,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       <aside className="relative hidden flex-col justify-between overflow-hidden p-10 lg:flex xl:p-14">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-32 top-0 size-[36rem] rounded-full bg-primary/10 blur-[120px]"
+          className="pointer-events-none absolute -left-32 top-0 size-[36rem] rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--primary)_16%,transparent),transparent)]"
         />
 
         {/* The divider, and the travelling dash that rides it. */}

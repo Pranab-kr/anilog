@@ -19,9 +19,9 @@ import {
   ChevronRight,
   ChevronLeft,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
-import { DURATION, SPRING_MARKER, SPRING_PRESS } from "@/lib/motion";
+import { SPRING_MARKER } from "@/lib/motion";
 import { ExploreSearch } from "@/components/explore/explore-search";
 import { SeasonBrowser } from "@/components/explore/season-browser";
 import { AiringCalendar } from "@/components/explore/airing-calendar";
@@ -109,7 +109,6 @@ const fetchPublishingManga = (page: number, perPage: number, sort?: ListSort) =>
 // Main hub
 
 export function ExploreHub() {
-  const shouldReduceMotion = useReducedMotion();
   const searchParams = useSearchParams();
   const requestedSection = searchParams.get("section");
   const requestedSort = searchParams.get("sort");
@@ -180,13 +179,12 @@ export function ExploreHub() {
 
     function renderGridButton(section: NavSection) {
       return (
-        <motion.button
+        <button
           key={section.id}
+          type="button"
           id={`explore-grid-${section.id}`}
           onClick={() => setActive(section.id)}
-          whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
-          transition={SPRING_PRESS}
-          className="focus-ring group flex items-center justify-between gap-2 rounded-xl bg-card px-3 py-3 text-left text-body font-medium shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-lift focus-visible:shadow-lift active:shadow-none"
+          className="focus-ring group flex items-center justify-between gap-2 rounded-xl bg-card px-3 py-3 text-left text-body font-medium shadow-rest transition-[box-shadow,scale] duration-150 ease-[var(--ease-out-soft)] hover:shadow-lift focus-visible:shadow-lift active:scale-[0.97] active:shadow-none motion-reduce:active:scale-100"
         >
           <span className="flex min-w-0 items-center gap-2.5">
             {/* The icon gets its own tinted tile. */}
@@ -196,7 +194,7 @@ export function ExploreHub() {
             <span className="truncate">{section.label}</span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 ease-[var(--ease-out-soft)] group-active:translate-x-0.5" />
-        </motion.button>
+        </button>
       );
     }
 
@@ -210,16 +208,15 @@ export function ExploreHub() {
     return (
       <div className="space-y-8">
         {/* Search bar shortcut */}
-        <motion.button
+        <button
+          type="button"
           id="explore-search-shortcut"
           onClick={() => setActive("search")}
-          whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
-          transition={SPRING_PRESS}
-          className="focus-ring flex w-full items-center gap-3 rounded-xl bg-card px-4 py-3.5 text-left text-body text-muted-foreground shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-lift focus-visible:shadow-lift active:shadow-none"
+          className="focus-ring flex w-full items-center gap-3 rounded-xl bg-card px-4 py-3.5 text-left text-body text-muted-foreground shadow-rest transition-[box-shadow,scale] duration-150 ease-[var(--ease-out-soft)] hover:shadow-lift focus-visible:shadow-lift active:scale-[0.99] active:shadow-none motion-reduce:active:scale-100"
         >
           <Search className="size-4 shrink-0" />
           <span>Anime, manga, and more…</span>
-        </motion.button>
+        </button>
 
         {/* Anime section */}
         <div>
@@ -328,39 +325,26 @@ export function ExploreHub() {
       <main className="flex-1 min-w-0">
         {/* Mobile-only hub grid, shown when no section is chosen. */}
         {active === null && (
-          <div className="lg:hidden">
-            <motion.div
-              initial={shouldReduceMotion ? false : { opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: 0 }}
-            >
-              {renderMobileGrid()}
-            </motion.div>
+          <div className="animate-page-enter lg:hidden">
+            {renderMobileGrid()}
           </div>
         )}
 
         {/* Content — hidden on mobile while the hub grid is showing. */}
         <div className={cn(active === null && "hidden lg:block")}>
-          <AnimatePresence initial={false} mode="wait">
-            <motion.div
-              key={contentSection}
-              initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
-              transition={{ duration: shouldReduceMotion ? 0 : DURATION.fast }}
-              className="space-y-4"
-            >
-              {active !== null && (
-                <button
-                  onClick={() => setActive(null)}
-                  className="focus-ring group -ml-2 mb-2 flex min-h-9 items-center gap-1 rounded-md px-2 text-body text-muted-foreground transition-colors hover:text-foreground lg:hidden"
-                >
-                  <ChevronLeft className="size-4 transition-transform duration-200 ease-[var(--ease-out-soft)] group-active:-translate-x-0.5" />
-                  Back to Explore
-                </button>
-              )}
-              {renderContent(contentSection)}
-            </motion.div>
-          </AnimatePresence>
+          <div key={contentSection} className="animate-page-enter space-y-4">
+            {active !== null && (
+              <button
+                type="button"
+                onClick={() => setActive(null)}
+                className="focus-ring group -ml-2 mb-2 flex min-h-9 items-center gap-1 rounded-md px-2 text-body text-muted-foreground transition-colors hover:text-foreground lg:hidden"
+              >
+                <ChevronLeft className="size-4 transition-transform duration-200 ease-[var(--ease-out-soft)] group-active:-translate-x-0.5" />
+                Back to Explore
+              </button>
+            )}
+            {renderContent(contentSection)}
+          </div>
         </div>
       </main>
     </div>

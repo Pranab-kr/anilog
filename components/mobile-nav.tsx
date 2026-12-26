@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { motion } from "motion/react";
 import type { MediaType } from "@/actions/media";
-import { AddMediaModal } from "@/components/add-media-modal";
+import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
 import { useMobileBreakpoint } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { SPRING_MARKER } from "@/lib/motion";
@@ -55,7 +55,7 @@ export function MobileNav() {
         aria-label="Primary navigation"
         /* The inner row owns all safe-area padding so its measured height and the page's bottom clearance stay in sync. */
         /* The upward shadow is what makes the bar read as floating over the content rather than being the bottom edge of it. */
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-hairline bg-app-shell/95 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-hairline bg-app-shell/95 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.7)] backdrop-blur-sm"
       >
         <div className="mx-auto flex max-w-lg items-stretch gap-0.5 px-3 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
           <Link
@@ -108,11 +108,13 @@ export function MobileNav() {
         </div>
       </nav>
 
-      <AddMediaModal
-        open={searchOpen}
-        onOpenChange={setSearchOpen}
-        defaultType={activeMediaType}
-      />
+      {searchOpen && (
+        <LazyAddMediaModal
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+          defaultType={activeMediaType}
+        />
+      )}
     </>
   );
 }

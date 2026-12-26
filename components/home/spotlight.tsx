@@ -7,7 +7,7 @@ import { Pencil, Play, Plus, Star } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { ExploreMediaItem } from "@/actions/explore";
 import type { MediaStatus } from "@/actions/media";
-import { AddMediaModal } from "@/components/add-media-modal";
+import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useUserMediaStatuses } from "@/hooks/use-user-media-statuses";
@@ -28,6 +28,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
   const { statuses, isLoading: statusesLoading } = useUserMediaStatuses();
   const [index, setIndex] = useState(0);
   const [interacting, setInteracting] = useState(false);
+  const [tabHidden, setTabHidden] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const remainingMs = useRef(ADVANCE_MS);
   const startedAt = useRef<number | null>(null);
@@ -35,8 +36,15 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
 
   const count = items.length;
 
-  /* Rotation stops while the dialog is open. */
-  const paused = interacting || addOpen;
+  useEffect(() => {
+    const onVisibilityChange = () => setTabHidden(document.hidden);
+    onVisibilityChange();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
+
+  /* Rotation stops while hovered/focused, modal is open, or tab is hidden. */
+  const paused = interacting || addOpen || tabHidden;
 
   /* Pause and resume from the elapsed dwell time. */
   useEffect(() => {
@@ -303,15 +311,17 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
         )}
       </motion.section>
 
-      <AddMediaModal
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        defaultType={item.type === "MANGA" ? "manga" : "anime"}
-        prefillAnilistId={item.id}
-        prefillTitle={title}
-        prefillCover={cover ?? undefined}
-        prefillEpisodes={item.episodes ?? item.chapters ?? undefined}
-      />
+      {addOpen && (
+        <LazyAddMediaModal
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          defaultType={item.type === "MANGA" ? "manga" : "anime"}
+          prefillAnilistId={item.id}
+          prefillTitle={title}
+          prefillCover={cover ?? undefined}
+          prefillEpisodes={item.episodes ?? item.chapters ?? undefined}
+        />
+      )}
     </>
   );
 }

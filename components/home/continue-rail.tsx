@@ -8,6 +8,7 @@ import { mutate } from "swr";
 import { updateMediaProgress, type MediaItem } from "@/actions/media";
 import { RailScroller } from "@/components/home/rail-scroller";
 import { SectionHeader } from "@/components/section-header";
+import { useMediaStore } from "@/store/media-store";
 import { cn } from "@/lib/utils";
 
 /** The user's own in-progress entries. */
@@ -48,11 +49,12 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
         current.map((entry) => (entry.id === item.id ? result.data! : entry)),
       );
     }
+    useMediaStore.getState().markStale();
     void mutate("user-media-statuses");
   };
 
   return (
-    <section className="space-y-4">
+    <section className="cv-auto-rail space-y-4">
       <SectionHeader
         eyebrow="Your library"
         title="Continue watching"
@@ -79,6 +81,7 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
                     alt={item.title}
                     fill
                     sizes="168px"
+                    decoding="async"
                     unoptimized
                     className="object-cover transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover/item:scale-[1.03] group-hover/item:transform-gpu"
                   />

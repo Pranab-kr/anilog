@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import type { ExploreMediaItem } from "@/actions/explore";
-import { AddMediaModal } from "@/components/add-media-modal";
+import type { MediaStatus } from "@/actions/media";
 import { ExploreMediaCard } from "@/components/explore/explore-media-card";
 import { RailScroller } from "@/components/home/rail-scroller";
+import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
 import { SectionHeader } from "@/components/section-header";
+import { useUserMediaStatuses } from "@/hooks/use-user-media-statuses";
 
 interface MediaRailProps {
   title: string;
@@ -28,11 +30,12 @@ export function MediaRail({
   const [selectedItem, setSelectedItem] = useState<ExploreMediaItem | null>(
     null,
   );
+  const { statuses } = useUserMediaStatuses();
 
   if (items.length === 0) return null;
 
   return (
-    <section className="space-y-4">
+    <section className="cv-auto-rail space-y-4">
       <SectionHeader
         eyebrow={eyebrow}
         title={title}
@@ -45,6 +48,7 @@ export function MediaRail({
           <ExploreMediaCard
             key={item.id}
             item={item}
+            userStatus={statuses[item.id] as MediaStatus | undefined}
             onAddToList={setSelectedItem}
             className="w-[124px] shrink-0 snap-start sm:w-[158px]"
           />
@@ -52,7 +56,7 @@ export function MediaRail({
       </RailScroller>
 
       {selectedItem && (
-        <AddMediaModal
+        <LazyAddMediaModal
           open={!!selectedItem}
           onOpenChange={(open) => {
             if (!open) setSelectedItem(null);

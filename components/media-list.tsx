@@ -8,8 +8,8 @@ import {
 	Search,
 	SearchX,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import type { MediaSort, MediaStatus } from "@/actions/media";
 import { MediaCard } from "@/components/media-card";
 import { MediaListGridSkeleton } from "@/components/skeletons";
@@ -32,7 +32,6 @@ import {
 } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaAiringInfo } from "@/hooks/use-media-airing-info";
-import { DURATION, EASE_SOFT, SPRING_COUNTER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { statusDisplayMap, useMediaStore } from "@/store/media-store";
 
@@ -123,10 +122,10 @@ function PaginationStrip({
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
-export function MediaList() {
-	const shouldReduceMotion = useReducedMotion();
+export function MediaList({ initialPage }: { initialPage?: import("@/actions/media").MediaPage } = {}) {
 	const {
 		isLoading,
+		hasFetched,
 		error,
 		searchQuery,
 		setSearchQuery,
@@ -134,22 +133,59 @@ export function MediaList() {
 		setActiveFilter,
 		activeSort,
 		setActiveSort,
-		total,
-		page,
-		totalPages,
+		storeTotal,
+		storePage,
+		storeTotalPages,
 		setPage,
 		fetchMedia,
-		media: pageItems,
+		storeItems,
 		activeMediaType,
-	} = useMediaStore();
-	const [draftQuery, setDraftQuery] = useState(searchQuery);
-	const { airingInfo } = useMediaAiringInfo(
-		pageItems.flatMap((item) =>
-			item.type === "anime" && item.anilistMediaId !== null
-				? [item.anilistMediaId]
-				: [],
-		),
+	} = useMediaStore(
+		useShallow((state) => ({
+			isLoading: state.isLoading,
+			hasFetched: state.hasFetched,
+			error: state.error,
+			searchQuery: state.searchQuery,
+			setSearchQuery: state.setSearchQuery,
+			activeFilter: state.activeFilter,
+			setActiveFilter: state.setActiveFilter,
+			activeSort: state.activeSort,
+			setActiveSort: state.setActiveSort,
+			storeTotal: state.total,
+			storePage: state.page,
+			storeTotalPages: state.totalPages,
+			setPage: state.setPage,
+			fetchMedia: state.fetchMedia,
+			storeItems: state.media,
+			activeMediaType: state.activeMediaType,
+		})),
 	);
+
+	const useInitialFallback =
+		!hasFetched &&
+		initialPage !== undefined &&
+		activeMediaType === "anime" &&
+		activeFilter === "All" &&
+		searchQuery === "" &&
+		storePage === 1 &&
+		activeSort === "updatedAt";
+
+	const pageItems = useInitialFallback ? initialPage.items : storeItems;
+	const total = useInitialFallback ? initialPage.total : storeTotal;
+	const page = useInitialFallback ? initialPage.page : storePage;
+	const totalPages = useInitialFallback ? initialPage.totalPages : storeTotalPages;
+
+	const [draftQuery, setDraftQuery] = useState(searchQuery);
+	const animeAnilistIds = useMemo(
+		() =>
+			pageItems.flatMap((item) =>
+				item.type === "anime" && item.anilistMediaId !== null
+					? [item.anilistMediaId]
+					: [],
+			),
+		[pageItems],
+	);
+	const { airingInfo } = useMediaAiringInfo(animeAnilistIds);
 
 	useEffect(() => {
 		setDraftQuery(searchQuery);
@@ -190,20 +226,11 @@ export function MediaList() {
 				</div>
 				<div className="flex shrink-0 items-center gap-2 pb-1 text-meta text-muted-foreground">
 					<Library className="size-3.5" />
-					<AnimatePresence mode="popLayout" initial={false}>
-						<motion.span
-							key={total}
-							initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
-							animate={{ opacity: 1, y: 0 }}
-							exit={shouldReduceMotion ? undefined : { opacity: 0, y: 4 }}
-							transition={shouldReduceMotion ? { duration: 0 } : SPRING_COUNTER}
-							className="tabular-nums"
-						>
-							{total === 0
-								? "No entries"
-								: `${total} entr${total === 1 ? "y" : "ies"}`}
-						</motion.span>
-					</AnimatePresence>
+					<span className="tabular-nums">
+						{total === 0
+							? "No entries"
+							: `${total} entr${total === 1 ? "y" : "ies"}`}
+					</span>
 				</div>
 			</div>
 
@@ -268,48 +295,37 @@ export function MediaList() {
 			</div>
 
 			{/* ── Filter chips ── */}
-			{/* The negative margin lives on the scroller, not on the centred
-			    wrapper — the two `mx` rules cancel each other otherwise, and the
-			    row loses its edge-to-edge bleed on phones. */}
 			<div className="mx-auto w-full max-w-4xl">
 				<div className="no-scrollbar -mx-3 flex select-none justify-start gap-2 overflow-x-auto scroll-smooth px-3 pb-1.5 sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0 sm:pb-0">
-				{filterOptions.map((filter) => (
-					<button
-						key={filter}
-						type="button"
-						onClick={() => setActiveFilter(filter)}
-						aria-pressed={activeFilter === filter}
-						/* Plain buttons rather than Button variant="ghost". */
-						className={cn(
-							"focus-ring inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 text-meta font-medium",
-							"transition-[background-color,border-color,color,box-shadow] duration-150 ease-[var(--ease-out-snap)] sm:shrink",
-							activeFilter === filter
-								? "border-transparent bg-primary text-primary-foreground shadow-[0_1px_2px_-1px_rgb(0_0_0/0.28)]"
-								: "border-hairline text-muted-foreground hover:border-hairline-strong hover:bg-foreground/[0.04] hover:text-foreground",
-						)}
-					>
-						{getFilterLabel(filter)}
-					</button>
-				))}
+					{filterOptions.map((filter) => (
+						<button
+							key={filter}
+							type="button"
+							onClick={() => setActiveFilter(filter)}
+							aria-pressed={activeFilter === filter}
+							className={cn(
+								"focus-ring inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 text-meta font-medium",
+								"transition-[background-color,border-color,color,box-shadow] duration-150 ease-[var(--ease-out-snap)] sm:shrink",
+								activeFilter === filter
+									? "border-transparent bg-primary text-primary-foreground shadow-[0_1px_2px_-1px_rgb(0_0_0/0.28)]"
+									: "border-hairline text-muted-foreground hover:border-hairline-strong hover:bg-foreground/[0.04] hover:text-foreground",
+							)}
+						>
+							{getFilterLabel(filter)}
+						</button>
+					))}
 				</div>
 			</div>
 
 			{isLoading ? (
-				<motion.div
-					initial={shouldReduceMotion ? false : { opacity: 0 }}
-					animate={{ opacity: 1 }}
-					transition={{ duration: shouldReduceMotion ? 0 : DURATION.base }}
-					className="space-y-6"
-				>
-					{/* Only reserve the pagination strip when a previous fetch already proved the list spans multiple pages   on a first l. */}
+				<div className="animate-page-enter space-y-6">
 					{totalPages > 1 && (
 						<div className="mx-auto flex h-9 max-w-4xl items-center justify-center">
 							<Skeleton className="h-8 w-56 rounded-md" />
 						</div>
 					)}
-					{/* Shape and column ramp must match the real grid below. */}
 					<MediaListGridSkeleton count={12} />
-				</motion.div>
+				</div>
 			) : (
 				<>
 					{/* ── TOP pagination ── */}
@@ -337,15 +353,7 @@ export function MediaList() {
 					</div>
 
 					{pageItems.length === 0 && (
-						<motion.div
-							initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-							animate={{ opacity: 1, y: 0 }}
-							transition={{
-								duration: shouldReduceMotion ? 0 : DURATION.slow,
-								ease: EASE_SOFT,
-							}}
-							className="flex flex-col items-center gap-4 py-16 text-center"
-						>
+						<div className="animate-page-enter flex flex-col items-center gap-4 py-16 text-center">
 							<div className="flex size-12 items-center justify-center rounded-2xl bg-foreground/[0.05] ring-1 ring-hairline">
 								<SearchX className="size-5 text-muted-foreground" />
 							</div>
@@ -371,7 +379,7 @@ export function MediaList() {
 									Clear search
 								</Button>
 							)}
-						</motion.div>
+						</div>
 					)}
 
 					{/* ── BOTTOM pagination ── */}

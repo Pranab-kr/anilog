@@ -1,21 +1,39 @@
 "use client";
 
 import { useEffect } from "react";
+import type { MediaPage } from "@/actions/media";
 import { MediaList } from "@/components/media-list";
 import { useMediaStore } from "@/store/media-store";
 
-export function MediaTabs() {
-	const { activeMediaType, fetchMedia } = useMediaStore();
+export function MediaTabs({ initialPage }: { initialPage?: MediaPage }) {
+	const hydrateInitialPage = useMediaStore((state) => state.hydrateInitialPage);
+	const fetchMedia = useMediaStore((state) => state.fetchMedia);
 
-	// Fetch media on initial mount
 	useEffect(() => {
-		fetchMedia({ type: activeMediaType });
-	}, []); // eslint-disable-line react-hooks/exhaustive-deps
+		const state = useMediaStore.getState();
+		const isDefaultView =
+			state.activeMediaType === "anime" &&
+			state.activeFilter === "All" &&
+			state.searchQuery === "" &&
+			state.page === 1 &&
+			state.activeSort === "updatedAt";
+
+		if (initialPage && !state.hasFetched && isDefaultView) {
+			hydrateInitialPage(initialPage);
+			return;
+		}
+
+		if (!state.hasFetched || state.isStale) {
+			void fetchMedia({
+				type: state.activeMediaType,
+				background: state.media.length > 0,
+			});
+		}
+	}, [fetchMedia, hydrateInitialPage, initialPage]);
 
 	return (
 		<div className="w-full">
-			{/* Single MediaList that reacts to activeMediaType changes */}
-			<MediaList />
+			<MediaList initialPage={initialPage} />
 		</div>
 	);
 }

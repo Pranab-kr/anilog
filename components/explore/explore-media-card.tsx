@@ -1,21 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import Image from "next/image";
-import { motion, useReducedMotion } from "motion/react";
 import { Star, Play, BookOpen, Clock, Check, Calendar, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { mutate } from "swr";
 import { cn } from "@/lib/utils";
-import { SPRING_GENTLE } from "@/lib/motion";
 import type { ExploreMediaItem } from "@/actions/explore";
 import { Badge } from "@/components/ui/badge";
-import { useUserMediaStatuses } from "@/hooks/use-user-media-statuses";
 import { statusDisplayMap, useMediaStore } from "@/store/media-store";
 import type { MediaStatus } from "@/actions/media";
 
 interface ExploreMediaCardProps {
   item: ExploreMediaItem;
+  /** Passed down from the parent rail/grid so one SWR subscription serves all cards. */
+  userStatus?: MediaStatus;
   onAddToList?: (item: ExploreMediaItem) => void;
   className?: string;
 }
@@ -56,7 +55,7 @@ function QuickAction({
       }}
       className={cn(
         "focus-ring-inset flex h-7 flex-1 items-center justify-center rounded-md text-white",
-        /* `scale`, not `transform` — Tailwind v4 emits scale-* as the `scale` property, so an arbitrary list naming `transform` never covers it. */
+        /* `scale`, not `transform` — Tailwind v4 emits scale-* as the `scale` property. */
         "bg-white/15 transition-[background-color,color,scale] duration-150 ease-[var(--ease-out-snap)]",
         "hover:bg-white/28 active:scale-90 disabled:opacity-50",
         active && activeClassName,
@@ -67,25 +66,21 @@ function QuickAction({
   );
 }
 
-export function ExploreMediaCard({
+export const ExploreMediaCard = memo(function ExploreMediaCard({
   item,
+  userStatus,
   onAddToList,
   className,
 }: ExploreMediaCardProps) {
-  const shouldReduceMotion = useReducedMotion();
-  const { statuses } = useUserMediaStatuses();
-  const userStatus = statuses[item.id];
   const title = item.title.english ?? item.title.romaji ?? "Unknown";
   const score = item.averageScore ? Math.round(item.averageScore) : null;
   const cover = item.coverImage.extraLarge ?? item.coverImage.large;
-  /* The grid renders posters at ~180px, but `unoptimized` means Next serves the source as-is and `sizes` does nothing — so extraLarge made every card decode a ~460px image and hand the compositor 4x the texture it needs. Store the big one, render the small one. */
+  /* Grid posters paint at ~180px; using `large` avoids decoding 4x larger textures. */
   const thumb = item.coverImage.large ?? item.coverImage.extraLarge;
   const isAnime = item.type === "ANIME";
   const airedYear = item.seasonYear ?? item.startDate?.year;
 
   const [isActionLoading, setIsActionLoading] = useState(false);
-
-  const fetchMedia = useMediaStore((state) => state.fetchMedia);
 
   const handleQuickAction = async (statusToSet: MediaStatus) => {
     if (isActionLoading) return;
@@ -95,32 +90,32 @@ export function ExploreMediaCard({
     }
 
     setIsActionLoading(true);
-    const { getMediaByAnilistId, createMedia } = await import("@/actions/media");
-    const { editMedia } = useMediaStore.getState();
+    const { getMediaByAnilistId, createMedia, updateMedia } = await import("@/actions/media");
 
     // Optimistically update UI status indicator dot instantly
-    void mutate("user-media-statuses", (curr: Record<number, MediaStatus> | undefined) => ({
-      ...curr,
-      [item.id]: statusToSet
-    }), false);
+    void mutate(
+      "user-media-statuses",
+      (curr: Record<number, MediaStatus> | undefined) => ({
+        ...curr,
+        [item.id]: statusToSet,
+      }),
+      false,
+    );
 
     try {
-      // Check if it already exists in the list
       const res = await getMediaByAnilistId(item.id);
       if (res.success && res.data) {
-        // Exists: update status via editMedia
-        const editRes = await editMedia({
+        const editRes = await updateMedia({
           id: res.data.id,
           status: statusToSet,
         });
         if (editRes.success) {
           toast.success(`Updated "${title}" to ${statusDisplayMap[statusToSet]}`);
+          useMediaStore.getState().markStale();
         } else {
           toast.error(editRes.error || "Failed to update entry");
-          void mutate("user-media-statuses"); // Revert
         }
       } else {
-        // Doesn't exist: synchronously create the entry
         const createRes = await createMedia({
           title,
           type: item.type === "MANGA" ? "manga" : "anime",
@@ -131,36 +126,29 @@ export function ExploreMediaCard({
         });
         if (createRes.success) {
           toast.success(`Added "${title}" to ${statusDisplayMap[statusToSet]}`);
+          useMediaStore.getState().markStale();
         } else {
           toast.error(createRes.error || "Failed to add entry");
-          void mutate("user-media-statuses"); // Revert
         }
       }
 
-      // Revalidate store & SWR cache. The mutate above was optimistic, so this
-      // is the authoritative refetch — one is enough.
       void mutate("user-media-statuses");
-      void fetchMedia();
     } catch (err) {
       console.error("Quick action error:", err);
       toast.error("An error occurred during quick action");
-      void mutate("user-media-statuses"); // Revert
+      void mutate("user-media-statuses");
     } finally {
       setIsActionLoading(false);
     }
   };
 
   return (
-    <motion.div
+    <div
       className={cn(
         "focus-ring-inset group relative cursor-pointer overflow-hidden rounded-xl bg-card",
-        /* hover:z-10 so the lift's drop spreads over the neighbouring cards
-           instead of being painted over by the next one in the grid. */
-        "shadow-rest transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:z-10 hover:shadow-lift focus-visible:shadow-lift focus-within:shadow-lift",
+        "shadow-rest transition-[box-shadow,scale] duration-200 ease-[var(--ease-out-soft)] hover:z-10 hover:shadow-lift focus-visible:shadow-lift focus-within:shadow-lift active:scale-[0.985] motion-reduce:active:scale-100",
         className,
       )}
-      whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
-      transition={SPRING_GENTLE}
       onClick={() => onAddToList?.(item)}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
@@ -180,7 +168,7 @@ export function ExploreMediaCard({
             alt={title}
             fill
             sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 15vw"
-            /* transform-gpu on hover only. It does keep the zoom on its own compositor layer, but at rest it promoted every poster on the page — 140 of them across the home rails — each one then needing a rounded-corner mask from the card's clip. Promote the poster that is actually animating. */
+            decoding="async"
             className="object-cover transition-transform duration-[400ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03] group-hover:transform-gpu"
             unoptimized
           />
@@ -227,7 +215,7 @@ export function ExploreMediaCard({
           {userStatus ? <Pencil className="size-3.5" /> : <Plus className="size-4" />}
         </button>
 
-        {/* Hover actions. The scrim and the bar share one duration and one curve so they read as a single element arriving, not two. */}
+        {/* Hover actions. */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-0 transition-opacity duration-200 ease-[var(--ease-out-soft)] group-hover:opacity-100 md:block"
@@ -277,7 +265,7 @@ export function ExploreMediaCard({
             <span
               data-status={userStatus}
               className="status-dot mt-1.5 size-2 shrink-0 rounded-full"
-              title={statusDisplayMap[userStatus as MediaStatus] || "In List"}
+              title={statusDisplayMap[userStatus] || "In List"}
             />
           )}
           <p className="line-clamp-2 min-w-0 flex-1 overflow-hidden text-meta font-medium leading-snug text-foreground [overflow-wrap:anywhere]">
@@ -299,6 +287,6 @@ export function ExploreMediaCard({
           </div>
         )}
       </div>
-    </motion.div>
+    </div>
   );
-}
+});

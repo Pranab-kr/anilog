@@ -9,7 +9,7 @@ import { SPRING_MARKER } from "@/lib/motion";
 import { exploreSearch } from "@/actions/explore";
 import type { ExploreMediaItem } from "@/actions/explore";
 import { ExploreMediaGrid } from "./explore-media-grid";
-import { AddMediaModal } from "@/components/add-media-modal";
+import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
 
 type MediaFilter = "ALL" | "ANIME" | "MANGA";
 
@@ -204,7 +204,7 @@ export function ExploreSearch() {
       )}
 
       {selectedItem && (
-        <AddMediaModal
+        <LazyAddMediaModal
           open={!!selectedItem}
           onOpenChange={(open) => { if (!open) setSelectedItem(null); }}
           defaultType={selectedItem.type === "MANGA" ? "manga" : "anime"}
