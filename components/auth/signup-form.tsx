@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { navigateAfterAuth } from "@/lib/session-navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import {
   AuthDivider,
@@ -25,7 +25,6 @@ import {
 } from "@/components/ui/field";
 
 export function SignupForm() {
-  const router = useRouter();
   const [error, setError] = useState("");
   const [socialLoading, setSocialLoading] = useState(false);
 
@@ -58,8 +57,7 @@ export function SignupForm() {
         return;
       }
 
-      router.push("/");
-      router.refresh();
+      navigateAfterAuth("/");
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : "An error occurred during signup",
