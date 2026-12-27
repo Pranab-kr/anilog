@@ -278,8 +278,10 @@ export const useMediaStore = create<MediaStore>((set, get) => {
         .catch(() => ({ success: false, error: "Failed to delete media" }));
       if (!result.success) return result;
 
-      set((state) => ({ ratingQueue: state.ratingQueue.filter((item) => item.id !== id) }));
-      set((state) => ({ media: state.media.filter((item) => item.id !== id) }));
+      set((state) => ({
+        ratingQueue: state.ratingQueue.filter((item) => item.id !== id),
+        media: state.media.filter((item) => item.id !== id),
+      }));
       await get().fetchMedia({ background: true });
       void mutate("user-media-statuses");
       return result;

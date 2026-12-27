@@ -53,9 +53,9 @@ AniList sync, deletions, and imports run through [Inngest](https://www.inngest.c
 bunx inngest-cli@latest dev
 ```
 
-It listens on port 8288 and discovers the app at `/api/inngest`. Local tracking works without the worker. Queued imports block clearing the library and disconnecting AniList until the worker finishes. A pending first sync needs to finish before the entry can be deleted remotely.
+It listens on port 8288 and discovers the app at `/api/inngest`. Local tracking works without the worker. Active imports block clearing the library, disconnecting AniList and switching linked accounts. If a job stops responding for 30 minutes, the next attempt to perform one of those actions marks the job failed and releases the lock. A pending first sync needs to finish before the entry can be deleted remotely.
 
-When deploying this update, let existing AniList jobs finish first. Older events lack an account identifier. The new worker skips those writes to prevent syncing to the wrong account. Save the affected entry again to retry a skipped sync. Check AniList directly for skipped deletions.
+Before deploying the new workers, let any queued AniList writes and deletes finish when possible. Older events lack an account identifier. The new worker skips those writes to prevent syncing to the wrong account. Save the affected entry again to retry a skipped sync. Check AniList directly for skipped deletions.
 
 ## Environment variables
 

@@ -56,6 +56,22 @@ describe("library and sync actions", () => {
     });
   });
 
+  it("persists a reversed rewatch and rejects replay of the earlier completion", async () => {
+    await db.insert(anilistAccount).values(linked);
+    const [row] = await db.insert(media).values({
+      ...anime, status: "rewatching", rewatchCount: 2,
+    }).returning();
+    const finish = await updateMediaProgress(row.id, 13);
+    expect(finish.data?.rewatchCount).toBe(3);
+    const undo = await updateMediaProgress(row.id, 12, undefined, finish.progressWrite);
+    expect(undo.success).toBe(true);
+    expect((await updateMediaProgress(row.id, 11, undefined, finish.progressWrite)).success).toBe(false);
+    expect(await db.select().from(media)).toMatchObject([{
+      status: "rewatching", progress: 12, rewatchCount: 2, anilistSyncStatus: "pending",
+    }]);
+    expect(enqueue).toHaveBeenCalledTimes(2);
+  });
+
   it("protects an in-flight sync and reports a failed remote delete enqueue", async () => {
     await db.insert(anilistAccount).values(linked);
     const [row] = await db.insert(media).values({ ...anime, anilistSyncStatus: "syncing" }).returning();

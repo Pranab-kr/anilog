@@ -86,6 +86,23 @@ describe("outbound AniList jobs", () => {
     expect(await db.select().from(anilistImportJob)).toMatchObject([{ status: "failed" }]);
   });
 
+  it("never sends legacy jobs to an unverified account or marks a newer edit failed", async () => {
+    const { mediaId } = await queueEntry();
+    const legacy = { userId, mediaId };
+    expect(await runWorker(syncMediaToAniList, legacy)).toEqual({ skipped: true });
+    expect(await db.select().from(media)).toMatchObject([{
+      anilistSyncStatus: "failed", anilistSyncError: expect.stringMatching(/Save the entry again/),
+    }]);
+    await db.update(media).set({
+      updatedAt: new Date(Date.now() + 60_000), anilistSyncStatus: "pending", anilistSyncError: null,
+    });
+    await runWorker(syncMediaToAniList, legacy);
+    expect(await db.select().from(media)).toMatchObject([{ anilistSyncStatus: "pending" }]);
+    await expect(runWorker(deleteMediaFromAniList, { ...legacy, anilistListEntryId: 452 }))
+      .rejects.toThrow(/verify the account/);
+    expect(provider).not.toHaveBeenCalled();
+  });
+
   it("surfaces unconfirmed deletion and expired authorization", async () => {
     const event = await queueEntry();
     provider.mockResolvedValueOnce(response({ DeleteMediaListEntry: { deleted: false } }));
