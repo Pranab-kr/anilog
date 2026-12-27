@@ -1,6 +1,6 @@
 "use server";
 
-import { activeImports, linkedUserId } from "@/lib/anilist/connection";
+import { activeImports, expireStaleImports, linkedUserId } from "@/lib/anilist/connection";
 import { progressStatus, progressTotal } from "@/lib/media-progress";
 import { db } from "@/lib/db";
 import { media } from "@/schema/media-schema";
@@ -10,6 +10,7 @@ import { revalidatePath } from "next/cache";
 import { sendInngestEvent } from "@/lib/inngest/client";
 import { anilistFetch } from "@/lib/anilist/client";
 import {
+  type ProgressWrite,
   createMediaSchema,
   updateMediaProgressSchema,
   updateMediaSchema,
@@ -261,6 +262,7 @@ interface MediaUpdateResult {
   data?: MediaItem;
   error?: string;
   promptForRating?: boolean;
+  progressWrite?: ProgressWrite;
 }
 
 export async function updateMedia(
@@ -401,10 +403,11 @@ export async function updateMediaProgress(
   id: string,
   progress: number,
   episodes?: number,
+  previous?: ProgressWrite,
 ): Promise<MediaUpdateResult> {
   try {
     const user = await getCurrentUser();
-    const parsed = updateMediaProgressSchema.safeParse({ id, progress, episodes });
+    const parsed = updateMediaProgressSchema.safeParse({ id, progress, episodes, previous });
     if (!parsed.success) {
       return {
         success: false,
@@ -431,9 +434,18 @@ export async function updateMediaProgress(
       return { success: false, error: "Progress cannot exceed total" };
     }
 
-    const newStatus = progressStatus(existing, validProgress, total);
     const anilistUserId = existing.anilistMediaId ? await linkedUserId(user.id) : null;
-    const updatedAt = new Date();
+    const prior = parsed.data.previous;
+    if (prior && (prior.anilistUserId !== anilistUserId ||
+      prior.updatedAt.getTime() !== existing.updatedAt.getTime())) {
+      return { success: false, error: "Entry or linked account changed. Refresh and try again." };
+    }
+    // A queued minus can reverse a completion already persisted by this burst.
+    // A later independent decrement must leave historical repeats untouched.
+    const undoRewatch = prior?.completedRewatch && existing.status === "completed" &&
+      existing.progress === total && validProgress < total && existing.rewatchCount > 0;
+    const newStatus = undoRewatch ? "rewatching" : progressStatus(existing, validProgress, total);
+    const updatedAt = new Date(Math.max(Date.now(), (existing.updatedAt?.getTime() ?? 0) + 1));
     const finished =
       validProgress === total &&
       (existing.progress < total ||
@@ -447,9 +459,7 @@ export async function updateMediaProgress(
         // Save a newly announced total with the final episode.
         ...(finished && !existing.total ? { total } : {}),
         status: newStatus,
-        rewatchCount: completesRewatch
-          ? existing.rewatchCount + 1
-          : existing.rewatchCount,
+        rewatchCount: existing.rewatchCount + (completesRewatch ? 1 : undoRewatch ? -1 : 0),
         anilistSyncStatus: anilistUserId ? "pending" : "idle",
         anilistSyncError: existing.anilistMediaId ? null : existing.anilistSyncError,
         anilistUpdatedAt: existing.anilistMediaId
@@ -457,7 +467,11 @@ export async function updateMediaProgress(
           : existing.anilistUpdatedAt,
         updatedAt,
       })
-      .where(and(eq(media.id, validId), eq(media.userId, user.id)))
+      .where(and(
+        eq(media.id, validId),
+        eq(media.userId, user.id),
+        prior ? eq(media.updatedAt, prior.updatedAt) : undefined,
+      ))
       .returning();
 
     if (!updatedMedia) return { success: false, error: "Entry no longer exists" };
@@ -469,6 +483,7 @@ export async function updateMediaProgress(
       success: true,
       data,
       promptForRating: finished && updatedMedia.type === "anime",
+      progressWrite: { updatedAt: data.updatedAt, anilistUserId, completedRewatch: completesRewatch },
     };
   } catch (error) {
     console.error("Error updating progress:", error);
@@ -562,6 +577,7 @@ export async function deleteAllMedia(): Promise<{
   try {
     const user = await getCurrentUser();
 
+    await expireStaleImports(user.id);
     // Check in the DELETE itself so an import cannot slip between read and write.
     const deleted = await db
       .delete(media)

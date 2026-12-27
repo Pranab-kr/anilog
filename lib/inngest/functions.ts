@@ -167,6 +167,7 @@ export const runAniListImport = inngest.createFunction(
   {
     id: "run-anilist-import",
     triggers: [{ event: "anilist/import.requested" }],
+    idempotency: "event.data.jobId",
     concurrency: {
       limit: 1,
       key: "event.data.userId",
@@ -189,7 +190,9 @@ export const runAniListImport = inngest.createFunction(
         .where(and(
           eq(anilistImportJob.id, jobId),
           eq(anilistImportJob.userId, userId),
-          eq(anilistImportJob.status, "queued"),
+          // A committed claim can lose its step response. Allow the same
+          // job to resume, but never reopen a completed or expired job.
+          inArray(anilistImportJob.status, ["queued", "running"]),
         ))
         .returning();
 
@@ -197,11 +200,16 @@ export const runAniListImport = inngest.createFunction(
     });
 
     if (!job) return { skipped: true };
+    const runningJob = and(
+      eq(anilistImportJob.id, jobId),
+      eq(anilistImportJob.userId, userId),
+      eq(anilistImportJob.status, "running"),
+    );
 
     try {
       const result = await step.run("import anilist list", async () => {
         if (job.source === "public") {
-          return importPublicListForUser(userId, job.username ?? "");
+          return importPublicListForUser(userId, job.username ?? "", jobId);
         }
 
         const [account] = await db
@@ -220,6 +228,7 @@ export const runAniListImport = inngest.createFunction(
           userId,
           account.anilistUserId,
           decryptAniListToken(account.accessToken),
+          jobId,
         );
 
         return { ...importResult, anilistUserId: account.anilistUserId };
@@ -240,7 +249,7 @@ export const runAniListImport = inngest.createFunction(
             completedAt: new Date(),
             updatedAt: new Date(),
           })
-          .where(and(eq(anilistImportJob.id, jobId), eq(anilistImportJob.userId, userId)));
+          .where(runningJob);
       });
 
       if (!result.success) {
@@ -259,7 +268,7 @@ export const runAniListImport = inngest.createFunction(
               completedAt: new Date(),
               updatedAt: new Date(),
             })
-            .where(and(eq(anilistImportJob.id, jobId), eq(anilistImportJob.userId, userId)));
+            .where(runningJob);
         });
       }
       throw error;

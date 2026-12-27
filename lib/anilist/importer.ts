@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, eq, inArray, isNull, lt, lte, or } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, lt, lte, notExists, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { media } from "@/schema/media-schema";
+import { anilistAccount, anilistImportJob, media } from "@/schema/media-schema";
 import { getMediaListCollection, getUserIdByName } from "@/lib/anilist/client";
 import {
   anilistStatusToLocal,
@@ -40,6 +40,7 @@ export interface ImportResult {
 export async function importPublicListForUser(
   appUserId: string,
   username: string,
+  jobId: string,
 ): Promise<{ success: boolean; data?: ImportResult; error?: string; anilistUserId?: number }> {
   const normalizedUsername = normalizeAniListUsername(username);
 
@@ -55,7 +56,7 @@ export async function importPublicListForUser(
     };
   }
 
-  const result = await importForAniListUser(appUserId, anilistUserId, undefined);
+  const result = await importForAniListUser(appUserId, anilistUserId, undefined, jobId);
   return { ...result, anilistUserId };
 }
 
@@ -63,8 +64,27 @@ export async function importForAniListUser(
   appUserId: string,
   anilistUserId: number,
   accessToken: string | undefined,
+  jobId?: string,
 ): Promise<{ success: boolean; data?: ImportResult; error?: string }> {
   const result: ImportResult = { imported: 0, updated: 0, errors: [] };
+
+  // Renew before each batch. A retried step or a slow provider reply must not
+  // write after a stale job has been closed or its account replaced.
+  const renewJob = async () => {
+    if (!jobId) return;
+    const [active] = await db.update(anilistImportJob)
+      .set({ updatedAt: new Date() })
+      .where(and(
+        eq(anilistImportJob.id, jobId),
+        eq(anilistImportJob.userId, appUserId),
+        eq(anilistImportJob.status, "running"),
+        accessToken ? exists(db.select({ id: anilistAccount.id }).from(anilistAccount).where(and(
+          eq(anilistAccount.userId, appUserId),
+          eq(anilistAccount.anilistUserId, anilistUserId),
+        ))) : undefined,
+      )).returning({ id: anilistImportJob.id });
+    if (!active) throw new Error("Import is no longer active or the linked account changed.");
+  };
 
   const startedAt = new Date();
   for (const type of ["ANIME", "MANGA"] as AniListMediaType[]) {
@@ -108,6 +128,7 @@ export async function importForAniListUser(
         [...entriesByMediaId.values()],
         result,
         startedAt,
+        renewJob,
       );
     } catch (typeErr) {
       result.errors.push(
@@ -142,6 +163,7 @@ async function importEntriesForType(
   entries: NormalizedAniListEntry[],
   result: ImportResult,
   startedAt: Date,
+  renewJob: () => Promise<void>,
 ) {
   if (entries.length === 0) return;
 
@@ -221,6 +243,7 @@ async function importEntriesForType(
   }
 
   for (const chunk of chunkArray(inserts, 200)) {
+    await renewJob();
     try {
       const insertedRows = await db
         .insert(media)
@@ -264,7 +287,13 @@ async function importEntriesForType(
                     ? lt(media.anilistUpdatedAt, new Date(data.anilistUpdatedAt.getTime() + 1000))
                     : undefined,
                 )
-              : isNull(media.anilistListEntryId),
+              // Older public imports stored the source owner's entry ID. A user
+              // with no linked account can safely refresh and discard that ID.
+              : or(
+                  isNull(media.anilistListEntryId),
+                  notExists(db.select({ id: anilistAccount.id }).from(anilistAccount)
+                    .where(eq(anilistAccount.userId, appUserId))),
+                ),
           ))
           .returning({ id: media.id });
         if (saved) result.updated++;
@@ -278,6 +307,7 @@ async function importEntriesForType(
       }
     }),
     25,
+    renewJob,
   );
 }
 
@@ -312,8 +342,13 @@ function chunkArray<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
-async function runInChunks(tasks: Array<() => Promise<void>>, size: number) {
+async function runInChunks(
+  tasks: Array<() => Promise<void>>,
+  size: number,
+  renewJob: () => Promise<void>,
+) {
   for (const chunk of chunkArray(tasks, size)) {
+    await renewJob();
     await Promise.all(chunk.map((task) => task()));
   }
 }

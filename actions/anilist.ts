@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { anilistAccount } from "@/schema/media-schema";
 import { getCurrentUser } from "@/lib/auth-session";
-import { activeImports, clearAniListLinks } from "@/lib/anilist/connection";
+import { activeImports, clearAniListLinks, expireStaleImports } from "@/lib/anilist/connection";
 import {
   buildAuthorizationUrl,
   isAnilistConfigured,
@@ -103,6 +103,7 @@ export async function disconnectAniList(): Promise<{
       return { success: true };
     }
 
+    await expireStaleImports(user.id);
     if ((await activeImports(user.id)).length) {
       return { success: false, error: "Wait for the current import or sync before disconnecting." };
     }

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getViewer } from "./client";
 import { exchangeCodeForToken } from "./oauth";
@@ -13,6 +13,24 @@ export async function linkedUserId(userId: string) {
     .from(anilistAccount)
     .where(eq(anilistAccount.userId, userId));
   return account?.anilistUserId ?? null;
+}
+
+// A worker can disappear after claiming a job, or an event may never arrive.
+// Close abandoned jobs before releasing their lock so late deliveries cannot restart them.
+const IMPORT_IDLE_MS = 30 * 60 * 1000;
+
+export async function expireStaleImports(userId: string) {
+  const now = new Date();
+  await db.update(anilistImportJob).set({
+    status: "failed",
+    error: "The import stopped responding. Start a new import to try again.",
+    completedAt: now,
+    updatedAt: now,
+  }).where(and(
+    eq(anilistImportJob.userId, userId),
+    inArray(anilistImportJob.status, ["queued", "running"]),
+    lt(anilistImportJob.updatedAt, new Date(now.getTime() - IMPORT_IDLE_MS)),
+  ));
 }
 
 export function activeImports(userId: string) {
@@ -52,6 +70,7 @@ export async function connectAniList(userId: string, code: string) {
   if (await linkedUserId(userId) === viewer.id) {
     await save;
   } else {
+    await expireStaleImports(userId);
     if ((await activeImports(userId)).length) return { error: "import_active" };
     await db.batch([save, clearAniListLinks(userId)]);
   }

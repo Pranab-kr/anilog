@@ -68,20 +68,26 @@ export function isDefaultLibrary(state: Pick<
 
 export const useMediaStore = create<MediaStore>((set, get) => {
   let latestFetchId = 0;
-  const pending = new Map<string, { target: Target; finished: Promise<ProgressResult> }>();
+  const pending = new Map<string, {
+    initialStatus: MediaStatus;
+    target: Target;
+    finished: Promise<ProgressResult>;
+  }>();
 
   // Start the first write immediately. While it is in flight, coalesce clicks
   // into one absolute target per entry. Only the latest response may replace it.
   const saveProgress = async (confirmed: MediaItem, target: Target): Promise<ProgressResult> => {
     const { id } = confirmed;
+    let previous: ProgressResult["progressWrite"];
     while (true) {
       const result: ProgressResult = await updateMediaProgress(
-        id, target.item.progress, target.episodes,
+        id, target.item.progress, target.episodes, previous,
       ).catch(() => ({ success: false, error: "Could not save progress. Please try again." }));
 
       if (result.success && result.data) confirmed = result.data;
       const latest = pending.get(id)?.target;
-      if (latest && (latest.item.progress !== target.item.progress || latest.episodes !== target.episodes)) {
+      if (result.success && latest && (latest.item.progress !== target.item.progress || latest.episodes !== target.episodes)) {
+        previous = result.progressWrite;
         target = latest;
         continue;
       }
@@ -250,7 +256,8 @@ export const useMediaStore = create<MediaStore>((set, get) => {
         return { success: false, error: "Progress cannot exceed total" };
       }
 
-      const next = { ...item, progress, status: progressStatus(item, progress, total) };
+      const initialStatus = write?.initialStatus ?? item.status;
+      const next = { ...item, progress, status: progressStatus({ status: initialStatus }, progress, total) };
       const target = { item: next, episodes };
       set((state) => ({
         media: state.media.map((m) => m.id === id ? next : m),
@@ -261,7 +268,7 @@ export const useMediaStore = create<MediaStore>((set, get) => {
         return write.finished;
       }
       const finished = saveProgress(item, target);
-      pending.set(id, { target, finished });
+      pending.set(id, { initialStatus, target, finished });
       return finished;
     },
 

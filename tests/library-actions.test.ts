@@ -90,6 +90,22 @@ describe("library and sync actions", () => {
     expect(await deleteAllMedia()).toEqual({ success: true, deleted: 1 });
   });
 
+  it("releases abandoned import locks before disconnecting or clearing", async () => {
+    await db.insert(anilistAccount).values(linked);
+    await db.insert(media).values(anime);
+    await db.insert(anilistImportJob).values({
+      userId, source: "connected", status: "running", updatedAt: new Date(0),
+    });
+    expect(await disconnectAniList()).toEqual({ success: true });
+    await db.insert(anilistImportJob).values({
+      userId, source: "public", status: "queued", updatedAt: new Date(0),
+    });
+    expect(await deleteAllMedia()).toEqual({ success: true, deleted: 1 });
+    expect(await db.select().from(anilistImportJob)).toMatchObject([
+      { status: "failed" }, { status: "failed" },
+    ]);
+  });
+
   it("orders ties deterministically and clamps a page after the last item disappears", async () => {
     const rows = await db.insert(media).values(
       Array.from({ length: 5 }, (_, i) => ({ ...anime, anilistMediaId: i + 1 })),

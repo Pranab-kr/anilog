@@ -29,14 +29,14 @@ describe("library writes", () => {
       .mockReturnValueOnce(lastWrite.promise);
     const { updateProgress, waitForProgress } = store();
     const saving = updateProgress(first.id, 1);
-    expect(updateMediaProgress).toHaveBeenCalledWith(first.id, 4, undefined);
+    expect(updateMediaProgress).toHaveBeenCalledWith(first.id, 4, undefined, undefined);
     void updateProgress(first.id, 1);
     void updateProgress(first.id, 1);
     const drained = waitForProgress();
     expect(updateMediaProgress).toHaveBeenCalledTimes(1);
     firstWrite.resolve({ success: true, data: { ...first, progress: 4 } });
     await vi.waitFor(() => expect(updateMediaProgress).toHaveBeenCalledTimes(2));
-    expect(updateMediaProgress).toHaveBeenLastCalledWith(first.id, 6, undefined);
+    expect(updateMediaProgress).toHaveBeenLastCalledWith(first.id, 6, undefined, undefined);
     expect(store().media[0]).toMatchObject({ progress: 6, status: "completed" });
     expect(store().ratingQueue).toEqual([]);
     lastWrite.resolve({ success: true, data: { ...first, progress: 6, status: "completed" }, promptForRating: true });

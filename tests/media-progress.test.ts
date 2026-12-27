@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMedia, updateMedia, updateMediaProgress, type MediaItem } from "@/actions/media";
 import { useMediaStore } from "@/store/media-store";
 
-const { read, write, insert } = vi.hoisted(() => ({
+const { read, write, insert, linkedUserId, enqueue } = vi.hoisted(() => ({
   read: vi.fn(), write: vi.fn(), insert: vi.fn(),
+  linkedUserId: vi.fn(), enqueue: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-session", () => ({ getCurrentUser: () => ({ id: "user" }) }));
@@ -14,8 +15,8 @@ vi.mock("@/lib/db", () => ({
     insert: () => ({ values: insert }),
   },
 }));
-vi.mock("@/lib/inngest/client", () => ({ sendInngestEvent: () => ({ ok: true }) }));
-vi.mock("@/lib/anilist/connection", () => ({ linkedUserId: () => null }));
+vi.mock("@/lib/inngest/client", () => ({ sendInngestEvent: enqueue }));
+vi.mock("@/lib/anilist/connection", () => ({ linkedUserId }));
 vi.mock("@/lib/anilist/client", () => ({ anilistFetch: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
@@ -24,8 +25,12 @@ let entry: MediaItem;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  linkedUserId.mockResolvedValue(null);
+  enqueue.mockResolvedValue({ ok: true });
   entry = {
     id,
+    userId: "user",
+    updatedAt: new Date(),
     title: "Test anime",
     type: "anime",
     status: "watching",
@@ -142,6 +147,51 @@ describe("episode completion", () => {
     const retry = await updateMediaProgress(id, 13);
     expect(retry.promptForRating).toBe(false);
     expect(entry).toMatchObject({ status: "completed", rewatchCount: 1 });
+  });
+
+  it("reverses a pending rewatch finish in storage and queues the corrected version", async () => {
+    entry.status = "rewatching";
+    entry.rewatchCount = 2;
+    linkedUserId.mockResolvedValue(77);
+    const { updateProgress } = useMediaStore.getState();
+    const completion = updateProgress(id, 1, 13);
+    const reversal = updateProgress(id, -1, 13);
+    expect(useMediaStore.getState().media[0].status).toBe("rewatching");
+    await Promise.all([completion, reversal]);
+
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(write.mock.calls[0][0]).toMatchObject({ status: "completed", rewatchCount: 3 });
+    expect(entry).toMatchObject({ status: "rewatching", progress: 12, total: 13, rewatchCount: 2 });
+    expect(useMediaStore.getState().media[0]).toEqual(entry);
+    expect(useMediaStore.getState().ratingQueue).toEqual([]);
+    expect(enqueue).toHaveBeenCalledTimes(2);
+    expect(enqueue).toHaveBeenLastCalledWith({
+      name: "anilist/media.sync.requested",
+      data: { userId: "user", mediaId: id, anilistUserId: 77, updatedAt: entry.updatedAt.toISOString() },
+    });
+    expect(enqueue.mock.calls[0][0].data.updatedAt).not.toBe(entry.updatedAt.toISOString());
+  });
+
+  it("does not reverse a rewatch into a different linked account or over a newer edit", async () => {
+    entry.status = "rewatching";
+    linkedUserId.mockResolvedValue(77);
+    const completed = await updateMediaProgress(id, 13, 13);
+    linkedUserId.mockResolvedValue(88);
+    expect((await updateMediaProgress(id, 12, 13, completed.progressWrite)).success).toBe(false);
+    linkedUserId.mockResolvedValue(77);
+    entry.updatedAt = new Date(entry.updatedAt.getTime() + 1);
+    expect((await updateMediaProgress(id, 12, 13, completed.progressWrite)).success).toBe(false);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(entry).toMatchObject({ status: "completed", rewatchCount: 1 });
+  });
+
+  it("leaves historical rewatch counts intact on a separate decrement", async () => {
+    entry.status = "completed";
+    entry.total = 12;
+    entry.rewatchCount = 3;
+    await useMediaStore.getState().updateProgress(id, -1);
+    expect(entry).toMatchObject({ status: "watching", progress: 11, rewatchCount: 3 });
   });
 
   it("does not prompt if the progress save fails", async () => {

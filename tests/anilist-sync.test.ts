@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expireStaleImports } from "@/lib/anilist/connection";
 import { importForAniListUser } from "@/lib/anilist/importer";
 import { deleteMediaFromAniList, runAniListImport, syncMediaToAniList } from "@/lib/inngest/functions";
 import { anilistAccount, anilistImportJob, media } from "@/schema/media-schema";
@@ -120,6 +121,53 @@ function collection(...entries: ReturnType<typeof remote>[]) {
 }
 
 describe("AniList imports", () => {
+  it("refreshes legacy public entries for users with no linked account", async () => {
+    await db.delete(anilistAccount);
+    await db.insert(media).values({
+      ...anime, anilistListEntryId: 452, anilistSyncStatus: "synced",
+      anilistSyncedAt: new Date(0), updatedAt: new Date(0),
+    });
+    provider.mockResolvedValueOnce(collection(remote(52, "Refreshed")))
+      .mockResolvedValueOnce(collection());
+    const result = await importForAniListUser(userId, 88, undefined);
+    expect(result).toMatchObject({ success: true, data: { updated: 1, imported: 0, errors: [] } });
+    expect(await db.select().from(media)).toMatchObject([{
+      title: "Refreshed", progress: 2, anilistListEntryId: null,
+      anilistSyncedAt: null, anilistSyncStatus: "idle",
+    }]);
+  });
+
+  it("resumes an interrupted claim and ignores a duplicate after completion", async () => {
+    const [job] = await db.insert(anilistImportJob).values({
+      ...linked, source: "connected", status: "running",
+    }).returning();
+    const event = { userId, jobId: job.id };
+    provider.mockResolvedValueOnce(collection(remote(52, "Recovered")))
+      .mockResolvedValueOnce(collection());
+    expect(await runWorker(runAniListImport, event)).toEqual({ imported: 1, updated: 0 });
+    expect(await runWorker(runAniListImport, event)).toEqual({ skipped: true });
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect(await db.select().from(anilistImportJob)).toMatchObject([{ status: "completed" }]);
+    expect(await db.select().from(media)).toMatchObject([{ title: "Recovered", anilistListEntryId: 452 }]);
+  });
+
+  it("rejects a late provider response after the job expired, including updates and inserts", async () => {
+    const [job] = await db.insert(anilistImportJob).values({ ...linked, source: "connected" }).returning();
+    await db.insert(media).values({ ...anime, updatedAt: new Date(0) });
+    provider.mockImplementationOnce(async () => {
+      await db.update(anilistImportJob).set({ updatedAt: new Date(0) });
+      await expireStaleImports(userId);
+      return collection(remote(52, "Late update"));
+    }).mockResolvedValueOnce(collection(remote(53, "Late insert")));
+    const event = { userId, jobId: job.id };
+    await expect(runWorker(runAniListImport, event)).rejects.toThrow(/no longer active/);
+    expect(await runWorker(runAniListImport, event)).toEqual({ skipped: true });
+    expect(await db.select().from(media)).toMatchObject([{ title: "Example" }]);
+    expect(await db.select().from(anilistImportJob)).toMatchObject([{
+      status: "failed", error: expect.stringMatching(/stopped responding/),
+    }]);
+  });
+
   it("protects dirty, newer and concurrently saved entries and counts manual matches as updates", async () => {
     const clean = { ...anime, anilistSyncStatus: "synced", progress: 12, anilistListEntryId: 452 } as const;
     await db.insert(media).values([

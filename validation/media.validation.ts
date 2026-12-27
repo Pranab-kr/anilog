@@ -61,8 +61,17 @@ export const updateMediaSchema = z.object({
   notes: z.string().max(10_000).nullable().optional(),
 });
 
+const progressWriteSchema = z.object({
+  updatedAt: z.date(),
+  anilistUserId: z.number().int().positive().nullable(),
+  completedRewatch: z.boolean(),
+});
+
+export type ProgressWrite = z.infer<typeof progressWriteSchema>;
+
 export const updateMediaProgressSchema = z.object({
   id: z.string().uuid("Invalid media ID"),
   progress: z.number().int().min(0).max(100_000),
   episodes: z.number().int().positive().max(100_000).optional(),
+  previous: progressWriteSchema.optional(),
 });
