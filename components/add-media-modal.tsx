@@ -30,7 +30,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { useMediaStore } from "@/store/media-store";
+import { useUserMediaStatuses } from "@/hooks/use-user-media-statuses";
+import { statusDisplayMap, useMediaStore } from "@/store/media-store";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface AddMediaModalProps {
@@ -74,11 +75,13 @@ function ResultCard({
   result,
   adding,
   added,
+  status,
   onAdd,
 }: {
   result: AniListSearchResult;
   adding: boolean;
   added: boolean;
+  status?: MediaStatus;
   onAdd: (result: AniListSearchResult) => void;
 }) {
   const title = pickTitle(result);
@@ -86,6 +89,7 @@ function ResultCard({
   const total = pickTotal(result);
   const year = result.seasonYear ?? result.startDate?.year;
   const format = result.format?.replace(/_/g, " ") ?? result.type;
+  const isInList = added || status !== undefined;
 
   return (
     <button
@@ -93,11 +97,11 @@ function ResultCard({
       className={cn(
         "group grid w-full min-w-0 grid-cols-[3.5rem_minmax(0,1fr)_2rem] items-center gap-3 rounded-lg border p-3 text-left transition-all duration-200",
         "cursor-pointer hover:border-primary/40 hover:bg-primary/5",
-        added && "border-status-completed/40 bg-status-completed/5",
+        isInList && "border-status-completed/40 bg-status-completed/5",
       )}
-      disabled={adding || added}
-      onClick={() => !adding && !added && onAdd(result)}
-      aria-label={added ? `${title} added` : `Add ${title}`}
+      disabled={adding || isInList}
+      onClick={() => !adding && !isInList && onAdd(result)}
+      aria-label={isInList ? `${title} is in your list` : `Add ${title}`}
     >
       {/* Cover */}
       <div className="relative size-14 shrink-0 overflow-hidden rounded-lg border bg-muted">
@@ -121,9 +125,18 @@ function ResultCard({
 
       {/* Info */}
       <div className="min-w-0 overflow-hidden">
-        <p className="line-clamp-2 min-w-0 overflow-hidden text-sm font-medium leading-tight [overflow-wrap:anywhere]">
-          {title}
-        </p>
+        <div className="flex min-w-0 items-start gap-1.5">
+          {status && (
+            <span
+              data-status={status}
+              className="status-dot mt-1.5 size-2 shrink-0 rounded-full"
+              title={statusDisplayMap[status]}
+            />
+          )}
+          <p className="line-clamp-2 min-w-0 overflow-hidden text-sm font-medium leading-tight [overflow-wrap:anywhere]">
+            {title}
+          </p>
+        </div>
         {result.title.romaji && result.title.romaji !== title && (
           <p className="truncate text-xs text-muted-foreground">
             {result.title.romaji}
@@ -148,7 +161,7 @@ function ResultCard({
 
       {/* Action */}
       <div className="size-8 justify-self-end">
-        {added ? (
+        {isInList ? (
           <div className="flex size-8 items-center justify-center rounded-full bg-status-completed/20 text-status-completed">
             <Check className="size-4" />
           </div>
@@ -197,6 +210,7 @@ function ModalContent({
   prefillEpisodes?: number;
 }) {
   const fetchMedia = useMediaStore((state) => state.fetchMedia);
+  const { statuses } = useUserMediaStatuses();
 
   // Search mode state
   const [tab, setTab] = useState<TabType>(defaultType === "manga" ? "MANGA" : "ANIME");
@@ -714,6 +728,7 @@ function ModalContent({
                 result={result}
                 adding={addingId === result.id}
                 added={addedIds.has(result.id)}
+                status={statuses[result.id]}
                 onAdd={handleAddFromResult}
               />
             ))}

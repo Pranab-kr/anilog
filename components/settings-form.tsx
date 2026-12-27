@@ -16,7 +16,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { mutate } from "swr";
-import { useRouter } from "next/navigation";
+import { navigateAfterAuth } from "@/lib/session-navigation";
 import { authClient } from "@/lib/auth-client";
 import {
 	type ImportJob,
@@ -73,7 +73,6 @@ export function SettingsForm() {
 	} = useAniList();
 	const { fetchMedia } = useMediaStore();
 	const { pollJob, isAborted } = useAniListJobPoller();
-	const router = useRouter();
 
 	const [loggingOut, setLoggingOut] = useState(false);
 
@@ -108,7 +107,7 @@ export function SettingsForm() {
 		await authClient.signOut({
 			fetchOptions: {
 				onSuccess: () => {
-					router.push("/login");
+					navigateAfterAuth("/login");
 				},
 				onError: (ctx) => {
 					toast.error(ctx.error.message || "Failed to sign out");

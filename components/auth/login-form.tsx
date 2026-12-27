@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { navigateAfterAuth } from "@/lib/session-navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import {
   AuthDivider,
@@ -17,7 +17,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
 
 export function LoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -40,8 +39,7 @@ export function LoginForm() {
         return;
       }
 
-      router.push("/");
-      router.refresh();
+      navigateAfterAuth("/");
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : "An error occurred during login",
