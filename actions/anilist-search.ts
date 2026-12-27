@@ -3,7 +3,6 @@
 import { searchMedia } from "@/lib/anilist/client";
 import type { AniListMediaType, AniListSearchResult } from "@/lib/anilist/types";
 
-/** Server action wrapper around the AniList searchMedia client. */
 export async function searchAniList(
   term: string,
   type: AniListMediaType,

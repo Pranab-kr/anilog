@@ -1,10 +1,11 @@
 "use server";
 
-import { progressTotal } from "@/lib/media-progress";
+import { activeImports, linkedUserId } from "@/lib/anilist/connection";
+import { progressStatus, progressTotal } from "@/lib/media-progress";
 import { db } from "@/lib/db";
 import { media } from "@/schema/media-schema";
 import { getCurrentUser } from "@/lib/auth-session";
-import { and, asc, desc, eq, ilike, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, ne, notExists, or, sql, type SQL } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { sendInngestEvent } from "@/lib/inngest/client";
 import { anilistFetch } from "@/lib/anilist/client";
@@ -14,7 +15,6 @@ import {
   updateMediaSchema,
 } from "@/validation/media.validation";
 
-// Types
 export type MediaType = "anime" | "manga";
 export type MediaStatus = "watching" | "rewatching" | "completed" | "paused" | "dropped" | "plan";
 export type AniListSyncStatus = "idle" | "pending" | "syncing" | "synced" | "failed";
@@ -89,7 +89,6 @@ export interface MediaAiringInfo {
   status: string | null;
   episodes: number | null;
   nextEpisode: number | null;
-  airingAt: number | null;
 }
 
 function revalidateLibraryPaths() {
@@ -97,10 +96,9 @@ function revalidateLibraryPaths() {
   revalidatePath("/home");
 }
 
-// CREATE - Add new media entry
 export async function createMedia(
   rawInput: CreateMediaInput,
-): Promise<{ success: boolean; data?: MediaItem; error?: string }> {
+): Promise<MediaUpdateResult> {
   try {
     const user = await getCurrentUser();
     const parsed = createMediaSchema.safeParse(rawInput);
@@ -112,17 +110,15 @@ export async function createMedia(
     }
 
     const input = parsed.data;
-    const status = input.status ?? "plan";
-    const total = input.total ?? null;
-    let progress = Math.max(0, input.progress ?? 0);
-
-    if (status === "completed" && total !== null) {
-      progress = total;
-    } else if (status === "rewatching") {
-      progress = 0;
+    const total = input.total || null;
+    const progress = input.status === "completed" && total ? total : input.progress ?? 0;
+    if (total && progress > total) {
+      return { success: false, error: "Progress cannot exceed total" };
     }
+    const finishedAnime =
+      input.type === "anime" && input.status === "watching" && progress === total;
+    const status = finishedAnime ? "completed" : input.status ?? "plan";
 
-    // Check for duplicate by anilistMediaId (if provided)
     if (input.anilistMediaId) {
       const [existing] = await db
         .select()
@@ -134,7 +130,6 @@ export async function createMedia(
       }
     }
 
-    // Check for duplicate by title and type
     const [existingByTitle] = await db
       .select()
       .from(media)
@@ -150,6 +145,7 @@ export async function createMedia(
       return { success: false, error: `"${input.title}" is already in your list` };
     }
 
+    const anilistUserId = input.anilistMediaId ? await linkedUserId(user.id) : null;
     const [created] = await db
       .insert(media)
       .values({
@@ -158,23 +154,20 @@ export async function createMedia(
         status,
         coverImage: input.coverImage ?? null,
         progress,
-        rewatchCount: Math.max(0, input.rewatchCount ?? 0),
+        rewatchCount: input.rewatchCount ?? 0,
         total,
         rating: input.rating ?? null,
         notes: input.notes ?? null,
         userId: user.id,
         anilistMediaId: input.anilistMediaId ?? null,
-        anilistSyncStatus: input.anilistMediaId ? "pending" : "idle",
+        anilistSyncStatus: anilistUserId ? "pending" : "idle",
+        updatedAt: new Date(),
       })
       .returning();
 
-    if (created.anilistMediaId) {
-      await enqueueMediaSync(user.id, created.id);
-    }
-
+    const data = await enqueueMediaSync(created, anilistUserId);
     revalidateLibraryPaths();
-
-    return { success: true, data: created as MediaItem };
+    return { success: true, data, promptForRating: finishedAnime && data.rating === null };
   } catch (error) {
     console.error("Error creating media:", error);
     return {
@@ -184,7 +177,6 @@ export async function createMedia(
   }
 }
 
-// READ - Get a paginated media page for current user
 export async function getMediaPage(input: MediaPageInput = {}): Promise<{
   success: boolean;
   data?: MediaPage;
@@ -192,9 +184,7 @@ export async function getMediaPage(input: MediaPageInput = {}): Promise<{
 }> {
   try {
     const user = await getCurrentUser();
-    const page = Math.max(1, Math.trunc(input.page ?? 1));
     const pageSize = Math.min(60, Math.max(1, Math.trunc(input.pageSize ?? 24)));
-    const offset = (page - 1) * pageSize;
     const conditions: SQL[] = [eq(media.userId, user.id)];
 
     if (input.type) {
@@ -236,15 +226,16 @@ export async function getMediaPage(input: MediaPageInput = {}): Promise<{
       }
     })();
 
+    const total = countRow?.count ?? 0;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(totalPages, Math.max(1, Math.trunc(input.page ?? 1)));
     const items = await db
       .select()
       .from(media)
       .where(where)
-      .orderBy(...sortCol)
+      .orderBy(...sortCol, asc(media.id))
       .limit(pageSize)
-      .offset(offset);
-
-    const total = countRow?.count ?? 0;
+      .offset((page - 1) * pageSize);
 
     return {
       success: true,
@@ -253,7 +244,7 @@ export async function getMediaPage(input: MediaPageInput = {}): Promise<{
         total,
         page,
         pageSize,
-        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+        totalPages,
       },
     };
   } catch (error) {
@@ -272,7 +263,6 @@ interface MediaUpdateResult {
   promptForRating?: boolean;
 }
 
-// UPDATE - Update media
 export async function updateMedia(
   rawInput: UpdateMediaInput,
 ): Promise<MediaUpdateResult> {
@@ -288,7 +278,6 @@ export async function updateMedia(
 
     const input = parsed.data;
 
-    // First check if the media belongs to the user
     const [existing] = await db
       .select()
       .from(media)
@@ -301,7 +290,6 @@ export async function updateMedia(
       };
     }
 
-    // Check for duplicate title (if title is being updated)
     if (input.title !== undefined && input.title !== existing.title) {
       const [duplicateMedia] = await db
         .select()
@@ -330,12 +318,12 @@ export async function updateMedia(
     if (input.title !== undefined) updateData.title = input.title;
     if (input.type !== undefined) updateData.type = input.type;
     if (input.coverImage !== undefined) updateData.coverImage = input.coverImage;
-    if (input.total !== undefined) updateData.total = input.total;
+    if (input.total !== undefined) updateData.total = input.total || null;
     if (input.rating !== undefined) updateData.rating = input.rating;
     if (input.notes !== undefined) updateData.notes = input.notes;
 
     let nextStatus = input.status ?? existing.status;
-    const nextTotal = input.total === undefined ? existing.total : input.total;
+    const nextTotal = (input.total === undefined ? existing.total : input.total) || null;
     let nextProgress = input.progress ?? existing.progress;
 
     if (input.status === "completed" && nextTotal !== null) {
@@ -344,7 +332,10 @@ export async function updateMedia(
       input.status === "rewatching" &&
       existing.status !== "rewatching"
     ) {
-      nextProgress = 0;
+      nextProgress = input.progress ?? 0;
+    }
+    if (nextTotal && nextProgress > nextTotal && (input.progress !== undefined || input.total !== undefined)) {
+      return { success: false, error: "Progress cannot exceed total" };
     }
 
     // Only infer completion when the editor left the status unchanged.
@@ -369,13 +360,14 @@ export async function updateMedia(
       nextProgress >= nextTotal;
 
     if (input.rewatchCount !== undefined) {
-      updateData.rewatchCount = Math.max(0, input.rewatchCount);
+      updateData.rewatchCount = input.rewatchCount;
     } else if (completesRewatch) {
       updateData.rewatchCount = existing.rewatchCount + 1;
     }
 
+    const anilistUserId = existing.anilistMediaId ? await linkedUserId(user.id) : null;
     if (existing.anilistMediaId) {
-      updateData.anilistSyncStatus = "pending";
+      updateData.anilistSyncStatus = anilistUserId ? "pending" : "idle";
       updateData.anilistSyncError = null;
       updateData.anilistUpdatedAt = updatedAt;
     }
@@ -386,15 +378,14 @@ export async function updateMedia(
       .where(and(eq(media.id, input.id), eq(media.userId, user.id)))
       .returning();
 
-    if (updatedMedia.anilistMediaId) {
-      await enqueueMediaSync(user.id, updatedMedia.id);
-    }
+    if (!updatedMedia) return { success: false, error: "Entry no longer exists" };
+    const data = await enqueueMediaSync(updatedMedia, anilistUserId);
 
     revalidateLibraryPaths();
 
     return {
       success: true,
-      data: updatedMedia as MediaItem,
+      data,
       promptForRating: finishedAnime && updatedMedia.rating === null,
     };
   } catch (error) {
@@ -406,7 +397,6 @@ export async function updateMedia(
   }
 }
 
-// UPDATE - Update progress only (quick update)
 export async function updateMediaProgress(
   id: string,
   progress: number,
@@ -424,7 +414,6 @@ export async function updateMediaProgress(
 
     const { id: validId, progress: validProgress } = parsed.data;
 
-    // Get current media to determine new status
     const [existing] = await db
       .select()
       .from(media)
@@ -442,17 +431,8 @@ export async function updateMediaProgress(
       return { success: false, error: "Progress cannot exceed total" };
     }
 
-    // Auto-update status based on progress
-    let newStatus: MediaStatus = existing.status as MediaStatus;
-    if (validProgress === 0 && existing.status !== "rewatching") {
-      newStatus = "plan";
-    } else if (validProgress === total) {
-      newStatus = "completed";
-    } else if (validProgress > 0 && existing.status === "plan") {
-      // Only bump plan -> watching; preserve watching/paused/dropped/rewatching
-      newStatus = "watching";
-    }
-
+    const newStatus = progressStatus(existing, validProgress, total);
+    const anilistUserId = existing.anilistMediaId ? await linkedUserId(user.id) : null;
     const updatedAt = new Date();
     const finished =
       validProgress === total &&
@@ -470,7 +450,7 @@ export async function updateMediaProgress(
         rewatchCount: completesRewatch
           ? existing.rewatchCount + 1
           : existing.rewatchCount,
-        anilistSyncStatus: existing.anilistMediaId ? "pending" : existing.anilistSyncStatus,
+        anilistSyncStatus: anilistUserId ? "pending" : "idle",
         anilistSyncError: existing.anilistMediaId ? null : existing.anilistSyncError,
         anilistUpdatedAt: existing.anilistMediaId
           ? updatedAt
@@ -480,15 +460,14 @@ export async function updateMediaProgress(
       .where(and(eq(media.id, validId), eq(media.userId, user.id)))
       .returning();
 
-    if (updatedMedia.anilistMediaId) {
-      await enqueueMediaSync(user.id, updatedMedia.id);
-    }
+    if (!updatedMedia) return { success: false, error: "Entry no longer exists" };
+    const data = await enqueueMediaSync(updatedMedia, anilistUserId);
 
     revalidateLibraryPaths();
 
     return {
       success: true,
-      data: updatedMedia as MediaItem,
+      data,
       promptForRating: finished && updatedMedia.type === "anime",
     };
   } catch (error) {
@@ -500,68 +479,78 @@ export async function updateMediaProgress(
   }
 }
 
-// DELETE - Delete media
-export async function deleteMedia(id: string): Promise<{ success: boolean; error?: string }> {
+export async function deleteMedia(id: string): Promise<{
+  success: boolean;
+  error?: string;
+  warning?: string;
+}> {
   try {
     const user = await getCurrentUser();
-
-    // First check if the media belongs to the user
-    const [existing] = await db
-      .select()
-      .from(media)
-      .where(and(eq(media.id, id), eq(media.userId, user.id)));
-
-    if (!existing) {
-      return {
-        success: false,
-        error: "Media not found or unauthorized",
-      };
-    }
-
-    await db
-      .delete(media)
-      .where(and(eq(media.id, id), eq(media.userId, user.id)));
-
-    if (existing.anilistListEntryId) {
-      await sendInngestEvent({
-        name: "anilist/media.delete.requested",
-        data: {
-          userId: user.id,
-          mediaId: existing.id,
-          anilistListEntryId: existing.anilistListEntryId,
-        },
-      });
+    const accountId = await linkedUserId(user.id);
+    // A new edit can move an in-flight first sync back to pending before
+    // the worker has saved the remote ID needed to delete that entry.
+    const [deleted] = await db.delete(media)
+      .where(and(
+        eq(media.id, id),
+        eq(media.userId, user.id),
+        accountId ? ne(media.anilistSyncStatus, "syncing") : undefined,
+        accountId ? or(ne(media.anilistSyncStatus, "pending"), isNotNull(media.anilistListEntryId)) : undefined,
+      ))
+      .returning({ entryId: media.anilistListEntryId });
+    if (!deleted) {
+      return { success: false, error: "Entry unavailable or syncing. Refresh and try again." };
     }
 
     revalidateLibraryPaths();
-
-    return {
-      success: true,
-    };
+    if (accountId && deleted.entryId) {
+      const result = await sendInngestEvent({
+        name: "anilist/media.delete.requested",
+        data: {
+          userId: user.id,
+          mediaId: id,
+          anilistUserId: accountId,
+          anilistListEntryId: deleted.entryId,
+        },
+      });
+      if (!result.ok) {
+        return { success: true, warning: "Removed locally. AniList deletion could not be queued. Remove the entry on AniList before syncing again." };
+      }
+    }
+    return { success: true };
   } catch (error) {
     console.error("Error deleting media:", error);
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to delete media",
-    };
+    return { success: false, error: "Failed to delete media" };
   }
 }
 
-async function enqueueMediaSync(userId: string, mediaId: string) {
+async function enqueueMediaSync(row: MediaItem, anilistUserId: number | null): Promise<MediaItem> {
+  if (!anilistUserId) return row;
+
   const result = await sendInngestEvent({
     name: "anilist/media.sync.requested",
-    data: { userId, mediaId },
+    data: {
+      userId: row.userId,
+      mediaId: row.id,
+      anilistUserId,
+      updatedAt: row.updatedAt.toISOString(),
+    },
   });
+  if (result.ok) return row;
 
-  if (!result.ok) {
-    await db
-      .update(media)
-      .set({
-        anilistSyncStatus: "failed",
-        anilistSyncError: result.error ?? "Failed to queue AniList sync",
-      })
-      .where(and(eq(media.id, mediaId), eq(media.userId, userId)));
-  }
+  const [failed] = await db
+    .update(media)
+    .set({
+      anilistSyncStatus: "failed",
+      anilistSyncError: result.error ?? "Failed to queue AniList sync",
+    })
+    .where(and(
+      eq(media.id, row.id),
+      eq(media.userId, row.userId),
+      eq(media.updatedAt, row.updatedAt),
+      eq(media.anilistSyncStatus, "pending"),
+    ))
+    .returning();
+  return failed ?? row;
 }
 
 // DELETE ALL - Wipe the current user's entire list (for a fresh AniList import)
@@ -573,10 +562,14 @@ export async function deleteAllMedia(): Promise<{
   try {
     const user = await getCurrentUser();
 
+    // Check in the DELETE itself so an import cannot slip between read and write.
     const deleted = await db
       .delete(media)
-      .where(eq(media.userId, user.id))
+      .where(and(eq(media.userId, user.id), notExists(activeImports(user.id))))
       .returning({ id: media.id });
+    if (!deleted.length && (await activeImports(user.id)).length) {
+      return { success: false, error: "Wait for the current import or sync before clearing your library." };
+    }
 
     revalidateLibraryPaths();
 
@@ -639,7 +632,6 @@ export async function getMediaAiringInfo(
           episodes: number | null;
           nextAiringEpisode: {
             episode: number;
-            airingAt: number;
           } | null;
         }>;
       };
@@ -652,7 +644,6 @@ export async function getMediaAiringInfo(
             episodes
             nextAiringEpisode {
               episode
-              airingAt
             }
           }
         }
@@ -666,7 +657,6 @@ export async function getMediaAiringInfo(
         status: item.status,
         episodes: item.episodes,
         nextEpisode: item.nextAiringEpisode?.episode ?? null,
-        airingAt: item.nextAiringEpisode?.airingAt ?? null,
       };
     }
 

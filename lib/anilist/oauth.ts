@@ -11,14 +11,12 @@ export function getAnilistRedirectUri(): string {
   return `${appUrl.replace(/\/$/, "")}/api/anilist/callback`;
 }
 
-/** True when the app has AniList credentials configured. */
 export function isAnilistConfigured(): boolean {
   return Boolean(
     process.env.ANILIST_CLIENT_ID && process.env.ANILIST_CLIENT_SECRET,
   );
 }
 
-/** Build the URL the user visits to authorize the app on AniList. */
 export function buildAuthorizationUrl(state: string): string {
   const clientId = process.env.ANILIST_CLIENT_ID;
   if (!clientId) throw new Error("ANILIST_CLIENT_ID is not set");
@@ -32,11 +30,8 @@ export function buildAuthorizationUrl(state: string): string {
   return `${AUTHORIZE_URL}?${params.toString()}`;
 }
 
-/** Exchange an authorization code for an access token. */
 export async function exchangeCodeForToken(code: string): Promise<{
   accessToken: string;
-  tokenType: string;
-  expiresAt: number | null; // AniList tokens don't expire, but keep the field
 }> {
   const clientId = process.env.ANILIST_CLIENT_ID;
   const clientSecret = process.env.ANILIST_CLIENT_SECRET;
@@ -60,23 +55,12 @@ export async function exchangeCodeForToken(code: string): Promise<{
   });
 
   if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(
-      `Failed to exchange AniList code for token (status ${res.status}): ${detail}`,
-    );
+    throw new Error(`AniList token exchange failed (HTTP ${res.status})`);
   }
 
-  const body = (await res.json()) as {
-    access_token: string;
-    token_type?: string;
-    expires_in?: number;
-  };
-
-  return {
-    accessToken: body.access_token,
-    tokenType: body.token_type ?? "bearer",
-    expiresAt: body.expires_in
-      ? Date.now() + body.expires_in * 1000
-      : null,
-  };
+  const body = await res.json();
+  if (!body?.access_token || typeof body.access_token !== "string") {
+    throw new Error("AniList did not return an access token");
+  }
+  return { accessToken: body.access_token };
 }

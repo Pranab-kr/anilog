@@ -1,7 +1,6 @@
 import "server-only";
 import { anilistFetch } from "./client";
 
-/** AniList notifications. */
 
 export type AniListNotificationKind =
   | "AIRING"
@@ -13,12 +12,9 @@ export type AniListNotificationKind =
 
 export interface AniListNotification {
   id: number;
-  kind: AniListNotificationKind;
   createdAt: number;
   text: string;
   coverImage: string | null;
-  /** AniList media id, when the notification is about a title. */
-  mediaId: number | null;
   siteUrl: string | null;
 }
 
@@ -26,7 +22,6 @@ interface RawNotification {
   __typename: string;
   id: number;
   createdAt: number | null;
-  type?: string | null;
   episode?: number | null;
   contexts?: string[] | null;
   context?: string | null;
@@ -125,9 +120,7 @@ function normalize(raw: RawNotification): AniListNotification {
   const kind = kindOf(raw.__typename);
   const base = {
     id: raw.id,
-    kind,
     createdAt: raw.createdAt ?? 0,
-    mediaId: raw.media?.id ?? null,
   };
 
   if (kind === "AIRING") {

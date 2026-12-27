@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { handleAniListCallback } from "@/actions/anilist";
+import { connectAniList } from "@/lib/anilist/connection";
 import { auth } from "@/lib/auth";
 
 const OAUTH_STATE_COOKIE = "anilist_oauth_state";
@@ -25,18 +25,11 @@ function redirectAndClearState(url: URL): NextResponse {
   return response;
 }
 
-/** AniList OAuth callback. */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const state = searchParams.get("state");
   const expectedState = request.cookies.get(OAUTH_STATE_COOKIE)?.value;
-
-  if (!statesMatch(expectedState, state)) {
-    return redirectAndClearState(
-      new URL("/settings?anilist=error&reason=invalid_state", request.url),
-    );
-  }
 
   if (!code) {
     return redirectAndClearState(
@@ -54,19 +47,21 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const result = await handleAniListCallback(code);
-
-  if (result.success && result.viewer) {
-    const params = new URLSearchParams({
-      anilist: "connected",
-      username: result.viewer.name,
-    });
-    return redirectAndClearState(new URL(`/settings?${params}`, request.url));
+  if (!statesMatch(expectedState, state && `${session.user.id}:${state}`)) {
+    return redirectAndClearState(
+      new URL("/settings?anilist=error&reason=invalid_state", request.url),
+    );
   }
 
-  const params = new URLSearchParams({
-    anilist: "error",
-    reason: result.error ?? "unknown",
-  });
-  return redirectAndClearState(new URL(`/settings?${params}`, request.url));
+  try {
+    const result = await connectAniList(session.user.id, code);
+    const params = result.viewer
+      ? new URLSearchParams({ anilist: "connected", username: result.viewer.name })
+      : new URLSearchParams({ anilist: "error", reason: result.error });
+    return redirectAndClearState(new URL(`/settings?${params}`, request.url));
+  } catch {
+    return redirectAndClearState(
+      new URL("/settings?anilist=error&reason=connection_failed", request.url),
+    );
+  }
 }
