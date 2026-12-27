@@ -41,7 +41,6 @@ function Progress({
 function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
   return (
     <ProgressPrimitive.Track
-      /* bg-foreground/10, not bg-muted. */
       className={cn(
         "relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-foreground/10",
         className

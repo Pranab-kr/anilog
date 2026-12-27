@@ -52,7 +52,7 @@ function isEditableTarget(target: EventTarget | null) {
 }
 
 function hasOpenDialog() {
-	return document.querySelector('[data-slot="dialog-content"]') !== null;
+	return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
 }
 
 export function HeaderActions() {
@@ -173,7 +173,6 @@ export function HeaderActions() {
 		};
 	}, [focusPageSearch, navigateToList, pathname, router]);
 
-	// Destination tabs live in the header from sm up only   on phones they // move to MobileNav's bottom bar, so this...
 	/* No overflow-hidden here. The marker below is what layoutId flies between
 	   destinations, and a clipping parent cuts that flight down to the
 	   destination's own box   the pill grows in place instead of travelling. The
@@ -185,7 +184,6 @@ export function HeaderActions() {
 			active && "text-foreground",
 		);
 
-	/* bg-foreground/[0.06] with a hairline, not bg-muted. */
 	const navMarker = (layoutId: string) => (
 		<motion.span
 			layoutId={layoutId}
@@ -199,7 +197,6 @@ export function HeaderActions() {
 	return (
 		<>
 			<div className="flex min-w-0 items-center gap-0.5">
-				{/* Unmounted below sm, not CSS-hidden: MobileNav carries these same five destinations there, and a hidden nav still co. */}
 				{isMobile === false && (
 					<nav
 						className="flex items-center gap-0.5"

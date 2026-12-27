@@ -15,6 +15,7 @@ interface ExploreMediaGridProps {
   isLoading?: boolean;
   error?: string | null;
   hasNextPage?: boolean;
+  onRetry?: () => void;
   /** Append the next page — the desktop infinite-scroll path. */
   onLoadMore?: () => void;
   /** Replace the grid with a specific page — the mobile pagination path. */
@@ -29,6 +30,7 @@ export function ExploreMediaGrid({
   isLoading,
   error,
   hasNextPage,
+  onRetry,
   onLoadMore,
   onGoToPage,
   page = 1,
@@ -50,7 +52,7 @@ export function ExploreMediaGrid({
 
   useEffect(() => {
     const target = observerTarget.current;
-    if (!target || !useInfiniteScroll || !hasNextPage || isLoading) return;
+    if (!target || !useInfiniteScroll || !hasNextPage || isLoading || error) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -65,7 +67,7 @@ export function ExploreMediaGrid({
     return () => {
       observer.disconnect();
     };
-  }, [useInfiniteScroll, hasNextPage, isLoading, onLoadMore]);
+  }, [useInfiniteScroll, hasNextPage, isLoading, error, onLoadMore]);
 
   if (isLoading && items.length === 0) {
     return (
@@ -80,7 +82,8 @@ export function ExploreMediaGrid({
     return (
       <div className="flex flex-col items-center justify-center h-48 gap-2 text-muted-foreground">
         <AlertCircle className="h-8 w-8" />
-        <p className="text-sm">{error}</p>
+        <p className="text-sm" role="alert">{error}</p>
+        {onRetry && <Button size="sm" variant="outline" onClick={onRetry}>Retry</Button>}
       </div>
     );
   }
@@ -101,6 +104,15 @@ export function ExploreMediaGrid({
           />
         ))}
       </div>
+
+      {error && (
+        <div role="alert" className="flex items-center justify-center gap-3 text-sm text-muted-foreground">
+          {error}
+          {useInfiniteScroll && onLoadMore && (
+            <Button size="sm" variant="outline" onClick={onLoadMore}>Retry</Button>
+          )}
+        </div>
+      )}
 
       {usePagination && (page > 1 || hasNextPage) && (
         <nav
@@ -140,7 +152,7 @@ export function ExploreMediaGrid({
         </nav>
       )}
 
-      {useInfiniteScroll && hasNextPage && (
+      {useInfiniteScroll && hasNextPage && !error && (
         <div ref={observerTarget} className="flex justify-center py-6 w-full min-h-[48px]">
           {isLoading && (
             <Loader2 className="h-6 w-6 animate-spin text-primary" />

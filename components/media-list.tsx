@@ -33,7 +33,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaAiringInfo } from "@/hooks/use-media-airing-info";
 import { cn } from "@/lib/utils";
-import { statusDisplayMap, useMediaStore } from "@/store/media-store";
+import { isDefaultLibrary, statusDisplayMap, useMediaStore } from "@/store/media-store";
 
 type FilterStatus = "All" | MediaStatus;
 
@@ -161,14 +161,8 @@ export function MediaList({ initialPage }: { initialPage?: import("@/actions/med
 		})),
 	);
 
-	const useInitialFallback =
-		!hasFetched &&
-		initialPage !== undefined &&
-		activeMediaType === "anime" &&
-		activeFilter === "All" &&
-		searchQuery === "" &&
-		storePage === 1 &&
-		activeSort === "updatedAt";
+	const isDefaultView = useMediaStore((state) => !state.isStale && isDefaultLibrary(state));
+	const useInitialFallback = !hasFetched && initialPage !== undefined && isDefaultView;
 
 	const pageItems = useInitialFallback ? initialPage.items : storeItems;
 	const total = useInitialFallback ? initialPage.total : storeTotal;
@@ -185,7 +179,20 @@ export function MediaList({ initialPage }: { initialPage?: import("@/actions/med
 			),
 		[pageItems],
 	);
-	const { airingInfo } = useMediaAiringInfo(animeAnilistIds);
+	const { airingInfo, isLoading: loadingAiringInfo } = useMediaAiringInfo(animeAnilistIds);
+
+	// Workers update the sync state after the server action returns. Stop polling
+	// even if a development instance has no active worker.
+	const pendingSync = pageItems
+		.filter((item) => item.anilistSyncStatus === "pending" || item.anilistSyncStatus === "syncing")
+		.map((item) => `${item.id}-${item.updatedAt}`).sort().join(",");
+	useEffect(() => {
+		if (!pendingSync) return;
+		const timers = [4_000, 12_000, 30_000].map((delay) =>
+			setTimeout(() => void fetchMedia({ background: true }), delay),
+		);
+		return () => timers.forEach(clearTimeout);
+	}, [pendingSync, fetchMedia]);
 
 	useEffect(() => {
 		setDraftQuery(searchQuery);
@@ -343,6 +350,7 @@ export function MediaList({ initialPage }: { initialPage?: import("@/actions/med
 							<MediaCard
 								key={item.id}
 								item={item}
+								loadingTotal={loadingAiringInfo && item.type === "anime" && !item.total && item.anilistMediaId !== null}
 								airingInfo={
 									item.anilistMediaId === null
 										? undefined

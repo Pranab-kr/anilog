@@ -16,7 +16,6 @@ export function NotificationBell() {
   const { connected, unreadCount, notifications, loading, markRead } =
     useAniListNotifications();
 
-  // Nothing to show for users who haven't linked AniList.
   if (!connected) return null;
 
   return (
@@ -25,27 +24,24 @@ export function NotificationBell() {
         if (open) void markRead();
       }}
     >
-      <DropdownMenuTrigger>
-        <button
-          type="button"
-          aria-label={
-            unreadCount > 0
-              ? `Notifications (${unreadCount} unread)`
-              : "Notifications"
-          }
-          title="AniList notifications"
-          className={cn(
-            buttonVariants({ variant: "ghost", size: "icon" }),
-            "relative size-9 text-muted-foreground hover:text-foreground sm:size-8",
-          )}
-        >
-          <Bell className="size-4" />
-          {unreadCount > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
-              {unreadCount > 99 ? "99+" : unreadCount}
-            </span>
-          )}
-        </button>
+      <DropdownMenuTrigger
+        aria-label={
+          unreadCount > 0
+            ? `Notifications (${unreadCount} unread)`
+            : "Notifications"
+        }
+        title="AniList notifications"
+        className={cn(
+          buttonVariants({ variant: "ghost", size: "icon" }),
+          "relative size-9 text-muted-foreground hover:text-foreground sm:size-8",
+        )}
+      >
+        <Bell className="size-4" />
+        {unreadCount > 0 && (
+          <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+            {unreadCount > 99 ? "99+" : unreadCount}
+          </span>
+        )}
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-80 p-0">

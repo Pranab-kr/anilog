@@ -15,10 +15,9 @@ import { user } from "./auth-schema";
 
 // ENUMS
 
-// Media type // NOTE: manhwa was merged into manga (manhwa is just manga of Korean origin on // AniList too).
+// AniList groups manhwa with manga.
 export const mediaTypeEnum = pgEnum("media_type", ["anime", "manga"]);
 
-// Watch / Read status
 export const mediaStatusEnum = pgEnum("media_status", [
   "watching",
   "rewatching",
@@ -69,7 +68,7 @@ export const media = pgTable("media", {
 
   notes: text("notes"), // optional personal notes
 
-  rating: real("rating"), // user score 0.0–10.0 (matches AniList POINT_10 format)
+  rating: real("rating"), // user score 0.0–10.0 (matches AniList POINT_10_DECIMAL format)
 
   userId: text("user_id")
     .notNull()
@@ -159,8 +158,6 @@ export const anilistAccount = pgTable(
     anilistUserId: integer("anilist_user_id").notNull(),
     anilistUsername: text("anilist_username").notNull(),
 
-    // Long-lived access token (JWT). Stored as plaintext — protected by DB
-    // access controls. AniList does not issue refresh tokens.
     accessToken: text("access_token").notNull(),
 
     scope: text("scope"),

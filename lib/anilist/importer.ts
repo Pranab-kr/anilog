@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, lt, lte, notExists, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { media } from "@/schema/media-schema";
+import { anilistAccount, anilistImportJob, media } from "@/schema/media-schema";
 import { getMediaListCollection, getUserIdByName } from "@/lib/anilist/client";
 import {
   anilistStatusToLocal,
@@ -15,7 +15,6 @@ import {
 import type { AniListMediaType } from "@/lib/anilist/types";
 
 type MediaInsert = typeof media.$inferInsert;
-type MediaUpdate = Partial<MediaInsert>;
 
 interface NormalizedAniListEntry {
   title: string;
@@ -28,19 +27,20 @@ interface NormalizedAniListEntry {
   coverImage: string | null;
   notes: string | null;
   anilistMediaId: number;
-  anilistListEntryId: number;
+  anilistListEntryId: number | null;
   anilistUpdatedAt: Date | null; // AniList's own per-entry updatedAt
 }
 
 export interface ImportResult {
   imported: number;
-  skipped: number;
+  updated: number;
   errors: string[];
 }
 
 export async function importPublicListForUser(
   appUserId: string,
   username: string,
+  jobId: string,
 ): Promise<{ success: boolean; data?: ImportResult; error?: string; anilistUserId?: number }> {
   const normalizedUsername = normalizeAniListUsername(username);
 
@@ -56,7 +56,7 @@ export async function importPublicListForUser(
     };
   }
 
-  const result = await importForAniListUser(appUserId, anilistUserId, undefined);
+  const result = await importForAniListUser(appUserId, anilistUserId, undefined, jobId);
   return { ...result, anilistUserId };
 }
 
@@ -64,9 +64,29 @@ export async function importForAniListUser(
   appUserId: string,
   anilistUserId: number,
   accessToken: string | undefined,
+  jobId?: string,
 ): Promise<{ success: boolean; data?: ImportResult; error?: string }> {
-  const result: ImportResult = { imported: 0, skipped: 0, errors: [] };
+  const result: ImportResult = { imported: 0, updated: 0, errors: [] };
 
+  // Renew before each batch. A retried step or a slow provider reply must not
+  // write after a stale job has been closed or its account replaced.
+  const renewJob = async () => {
+    if (!jobId) return;
+    const [active] = await db.update(anilistImportJob)
+      .set({ updatedAt: new Date() })
+      .where(and(
+        eq(anilistImportJob.id, jobId),
+        eq(anilistImportJob.userId, appUserId),
+        eq(anilistImportJob.status, "running"),
+        accessToken ? exists(db.select({ id: anilistAccount.id }).from(anilistAccount).where(and(
+          eq(anilistAccount.userId, appUserId),
+          eq(anilistAccount.anilistUserId, anilistUserId),
+        ))) : undefined,
+      )).returning({ id: anilistImportJob.id });
+    if (!active) throw new Error("Import is no longer active or the linked account changed.");
+  };
+
+  const startedAt = new Date();
   for (const type of ["ANIME", "MANGA"] as AniListMediaType[]) {
     try {
       const collection = await getMediaListCollection(
@@ -95,7 +115,8 @@ export async function importForAniListUser(
             coverImage: pickCover(entry.media),
             notes: entry.notes ?? null,
             anilistMediaId: entry.mediaId,
-            anilistListEntryId: entry.id,
+            // A public list's entry IDs belong to its owner, even for a matching title.
+            anilistListEntryId: accessToken ? entry.id : null,
             anilistUpdatedAt: entry.updatedAt ? new Date(entry.updatedAt * 1000) : null,
           });
         }
@@ -106,10 +127,12 @@ export async function importForAniListUser(
         anilistTypeToLocal(type),
         [...entriesByMediaId.values()],
         result,
+        startedAt,
+        renewJob,
       );
     } catch (typeErr) {
       result.errors.push(
-        `Failed to fetch ${type} list: ${
+        `Failed to import ${type} list: ${
           typeErr instanceof Error ? typeErr.message : String(typeErr)
         }`,
       );
@@ -123,7 +146,7 @@ export async function importForAniListUser(
   revalidatePath("/");
   revalidatePath("/home");
 
-  if (result.imported === 0 && result.skipped === 0 && result.errors.length > 0) {
+  if (result.imported === 0 && result.updated === 0 && result.errors.length > 0) {
     return {
       success: false,
       data: result,
@@ -139,6 +162,8 @@ async function importEntriesForType(
   localType: "anime" | "manga",
   entries: NormalizedAniListEntry[],
   result: ImportResult,
+  startedAt: Date,
+  renewJob: () => Promise<void>,
 ) {
   if (entries.length === 0) return;
 
@@ -155,9 +180,7 @@ async function importEntriesForType(
     );
 
   const existingByAniListId = new Map(
-    existingLinkedRows
-      .filter((row) => row.anilistMediaId !== null)
-      .map((row) => [row.anilistMediaId as number, row]),
+    existingLinkedRows.map((row) => [row.anilistMediaId, row]),
   );
 
   const unmatchedEntries = entries.filter(
@@ -183,89 +206,44 @@ async function importEntriesForType(
     manualRows.map((row) => [normalizeTitle(row.title), row]),
   );
 
-  const updates: Array<{
-    id: string;
-    data: MediaUpdate;
-    countAs: "imported" | "skipped";
-  }> = [];
+  const updates: Array<{ id: string; data: MediaInsert }> = [];
   const inserts: MediaInsert[] = [];
   const now = new Date();
 
   for (const entry of entries) {
     const existing = existingByAniListId.get(entry.anilistMediaId);
+    const title = normalizeTitle(entry.title);
+    const manual = existing ? undefined : manualByTitle.get(title);
+    const data: MediaInsert = {
+      ...entry,
+      userId: appUserId,
+      anilistSyncStatus: entry.anilistListEntryId ? "synced" : "idle",
+      anilistSyncedAt: entry.anilistListEntryId ? now : null,
+      anilistSyncError: null,
+      updatedAt: now,
+    };
 
     if (existing) {
+      updates.push({ id: existing.id, data });
+    } else if (manual) {
+      manualByTitle.delete(title);
       updates.push({
-        id: existing.id,
-        countAs: "skipped",
+        id: manual.id,
         data: {
-          title: entry.title,
-          type: entry.type,
-          status: entry.status,
-          progress: entry.progress,
-          rewatchCount: entry.rewatchCount,
-          total: entry.total,
-          rating: entry.rating,
-          coverImage: entry.coverImage,
-          notes: entry.notes,
-          anilistListEntryId: entry.anilistListEntryId,
-          anilistUpdatedAt: entry.anilistUpdatedAt,
-          anilistSyncStatus: "synced",
-          anilistSyncError: null,
-          anilistSyncedAt: now,
-          updatedAt: now,
+          ...data,
+          title: manual.title,
+          notes: manual.notes,
+          total: entry.total ?? manual.total,
+          coverImage: entry.coverImage || manual.coverImage,
         },
       });
-      continue;
+    } else {
+      inserts.push(data);
     }
-
-    const manualEntry = manualByTitle.get(normalizeTitle(entry.title));
-
-    if (manualEntry) {
-      updates.push({
-        id: manualEntry.id,
-        countAs: "imported",
-        data: {
-          type: entry.type,
-          status: entry.status,
-          progress: entry.progress,
-          rewatchCount: entry.rewatchCount,
-          total: entry.total ?? manualEntry.total,
-          rating: entry.rating,
-          coverImage: entry.coverImage || manualEntry.coverImage,
-          anilistMediaId: entry.anilistMediaId,
-          anilistListEntryId: entry.anilistListEntryId,
-          anilistUpdatedAt: entry.anilistUpdatedAt,
-          anilistSyncStatus: "synced",
-          anilistSyncError: null,
-          anilistSyncedAt: now,
-          updatedAt: now,
-        },
-      });
-      manualByTitle.delete(normalizeTitle(entry.title));
-      continue;
-    }
-
-    inserts.push({
-      title: entry.title,
-      type: entry.type,
-      status: entry.status,
-      progress: entry.progress,
-      rewatchCount: entry.rewatchCount,
-      total: entry.total,
-      rating: entry.rating,
-      coverImage: entry.coverImage,
-      notes: entry.notes,
-      userId: appUserId,
-      anilistMediaId: entry.anilistMediaId,
-      anilistListEntryId: entry.anilistListEntryId,
-      anilistUpdatedAt: entry.anilistUpdatedAt,
-      anilistSyncStatus: "synced",
-      anilistSyncedAt: now,
-    });
   }
 
   for (const chunk of chunkArray(inserts, 200)) {
+    await renewJob();
     try {
       const insertedRows = await db
         .insert(media)
@@ -273,6 +251,9 @@ async function importEntriesForType(
         .onConflictDoNothing()
         .returning({ id: media.id });
       result.imported += insertedRows.length;
+      if (insertedRows.length !== chunk.length) {
+        result.errors.push(`Kept ${chunk.length - insertedRows.length} entries added during import.`);
+      }
     } catch (error) {
       result.errors.push(
         `Failed to insert ${chunk.length} AniList entries: ${
@@ -285,8 +266,38 @@ async function importEntriesForType(
   await runInChunks(
     updates.map((update) => async () => {
       try {
-        await db.update(media).set(update.data).where(eq(media.id, update.id));
-        result[update.countAs]++;
+        // Recheck when writing. A pull can overlap both a local edit and its
+        // subsequent sync, even if the entry was clean when first selected.
+        const { data, id } = update;
+        const [saved] = await db
+          .update(media)
+          .set(data)
+          .where(and(
+            eq(media.id, id),
+            eq(media.userId, appUserId),
+            inArray(media.anilistSyncStatus, ["idle", "synced"]),
+            lte(media.updatedAt, startedAt),
+            or(isNull(media.anilistSyncedAt), lte(media.anilistSyncedAt, startedAt)),
+            data.anilistListEntryId
+              ? or(
+                  isNull(media.anilistListEntryId),
+                  isNull(media.anilistUpdatedAt),
+                  // AniList timestamps have second precision, local edits have milliseconds.
+                  data.anilistUpdatedAt
+                    ? lt(media.anilistUpdatedAt, new Date(data.anilistUpdatedAt.getTime() + 1000))
+                    : undefined,
+                )
+              // Older public imports stored the source owner's entry ID. A user
+              // with no linked account can safely refresh and discard that ID.
+              : or(
+                  isNull(media.anilistListEntryId),
+                  notExists(db.select({ id: anilistAccount.id }).from(anilistAccount)
+                    .where(eq(anilistAccount.userId, appUserId))),
+                ),
+          ))
+          .returning({ id: media.id });
+        if (saved) result.updated++;
+        else result.errors.push(`Skipped "${data.title}": protected a changed or linked entry.`);
       } catch (error) {
         result.errors.push(
           `Failed to update "${update.data.title ?? update.id}": ${
@@ -296,6 +307,7 @@ async function importEntriesForType(
       }
     }),
     25,
+    renewJob,
   );
 }
 
@@ -330,8 +342,13 @@ function chunkArray<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
-async function runInChunks(tasks: Array<() => Promise<void>>, size: number) {
+async function runInChunks(
+  tasks: Array<() => Promise<void>>,
+  size: number,
+  renewJob: () => Promise<void>,
+) {
   for (const chunk of chunkArray(tasks, size)) {
+    await renewJob();
     await Promise.all(chunk.map((task) => task()));
   }
 }

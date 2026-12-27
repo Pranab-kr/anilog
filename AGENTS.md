@@ -7,7 +7,7 @@
 - **Framework**: Next.js 16.1.1 (App Router), React 19.2.3, TypeScript 5
 - **Database**: PostgreSQL (Neon serverless) via Drizzle ORM
 - **Auth**: Better Auth v1 (email/password + Google OAuth)
-- **Background Jobs**: Inngest (AniList sync, deletions, imports, idempotent media creation)
+- **Background Jobs**: Inngest (AniList sync, deletions and imports. Server actions create local media synchronously)
 - **Cache**: Upstash Redis (optional) layered in front of the Next.js data cache
 - **UI**: Shadcn UI (base-mira style) + Base UI + Tailwind CSS v4 + Motion (Framer Motion)
 - **Forms**: React Hook Form + Zod

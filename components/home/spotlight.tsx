@@ -16,14 +16,12 @@ import { DURATION, EASE_SOFT } from "@/lib/motion";
 import { statusDisplayMap } from "@/store/media-store";
 import { cn } from "@/lib/utils";
 
-/** Dwell per title, in one place. */
 const ADVANCE_MS = 7000;
 
 function titleOf(item: ExploreMediaItem) {
   return item.title.english ?? item.title.romaji ?? "Untitled";
 }
 
-/** The one thing on the home page that isn't a poster in a row. */
 export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
   const shouldReduceMotion = useReducedMotion();
   const isMobile = useMobileBreakpoint();
@@ -96,7 +94,6 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
   const userStatus = statuses[item.id] as MediaStatus | undefined;
   const inLibrary = Boolean(userStatus);
 
-  /* Only the facts that survive being read at a glance. */
   const facts = [
     item.format?.replace(/_/g, " "),
     item.episodes ? `${item.episodes} eps` : null,
@@ -166,7 +163,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                   decoding={i === 0 ? "sync" : "async"}
                   sizes="(max-width: 1280px) 100vw, 1280px"
                   unoptimized
-                  /* scale-110 with a blur when we're falling back to the cover: a 2:3 poster stretched across a 16:5 box would otherwis. */
+                  /* Blur the portrait cover when stretching it to fill the banner. */
                   className={
                     entry.bannerImage
                       ? "object-cover object-center"
@@ -178,7 +175,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
           })}
         </div>
 
-        {/* Two scrims, not one, and static   they sit above the cross-fading images rather than inside each one. */}
+        {/* Keep both scrims fixed during crossfades. */}
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/75 to-background/25"
@@ -188,7 +185,7 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
           className="absolute inset-0 -z-10 bg-gradient-to-r from-background via-background/70 to-transparent"
         />
 
-        {/* grid with every slide in the same cell, so the outgoing and incoming panels overlap instead of one collapsing the b. */}
+        {/* Share one grid cell so the panels overlap throughout the transition. */}
         <div className="relative grid min-h-[17rem] items-end sm:min-h-[20rem]">
           <AnimatePresence initial={false} mode="popLayout">
             <motion.div
@@ -262,12 +259,12 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
                 </div>
 
                 <div className="mt-6 flex flex-wrap items-center gap-2.5">
-                  {/* One dialog serves both states   AddMediaModal looks the entry up by prefillAnilistId and switches itself to edit mo. */}
+                  {/* The dialog looks up prefillAnilistId to select edit mode. */}
                   <Button size="lg" onClick={() => setAddOpen(true)}>
                     {inLibrary ? <Pencil /> : <Plus />}
                     {inLibrary ? "Edit entry" : "Add to list"}
                   </Button>
-                  {/* buttonVariants on a Link rather than <Button render>: Base UI's Button renders a native <button> unless told otherw. */}
+                  {/* Keep the native anchor when applying button styles. */}
                   <Link
                     href="/explore?section=anime-popular&sort=TRENDING_DESC"
                     className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
@@ -281,7 +278,6 @@ export function Spotlight({ items }: { items: ExploreMediaItem[] }) {
           </AnimatePresence>
         </div>
 
-        {/* Indicators. */}
         {count > 1 && (
           <div className="absolute bottom-5 right-5 z-20 flex items-center gap-1 sm:bottom-6 sm:right-6">
             {items.map((entry, i) => (

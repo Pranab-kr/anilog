@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { navigateAfterAuth } from "@/lib/session-navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import {
-  AuthDivider,
   AuthError,
   AuthHeading,
   AuthSwitch,
@@ -15,8 +13,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
+import { navigateAfterAuth } from "@/lib/session-navigation";
 
-export function LoginForm() {
+export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -48,23 +47,6 @@ export function LoginForm() {
     }
   };
 
-  const handleGoogleLogin = async () => {
-    setError("");
-    setLoading(true);
-
-    try {
-      await authClient.signIn.social({
-        provider: "google",
-        callbackURL: "/",
-      });
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Failed to sign in with Google",
-      );
-      setLoading(false);
-    }
-  };
-
   return (
     <AuthShell>
       <div className="space-y-6">
@@ -75,14 +57,13 @@ export function LoginForm() {
 
         <AuthError message={error} />
 
-        <GoogleButton
-          onClick={handleGoogleLogin}
-          loading={loading}
-          disabled={loading}
-          label="Continue with Google"
-        />
-
-        <AuthDivider />
+        {googleEnabled && (
+          <GoogleButton
+            setError={setError}
+            setLoading={setLoading}
+            disabled={loading}
+          />
+        )}
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-2">

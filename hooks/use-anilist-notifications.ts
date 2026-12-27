@@ -30,11 +30,16 @@ export function useAniListNotifications() {
   /** Clears the AniList unread badge; safe to call on dropdown open. */
   const markRead = useCallback(async () => {
     if (!data?.connected || data.unreadCount === 0) return;
-    await mutate({ ...data, unreadCount: 0 }, { revalidate: false });
-    const res = await getAniListNotifications(true);
-    if (res.success && res.data) {
-      await mutate(res.data, { revalidate: false });
-    }
+    await mutate(async () => {
+      const res = await getAniListNotifications(true);
+      if (!res.success || !res.data) throw new Error(res.error ?? "Failed to mark notifications read");
+      return res.data;
+    }, {
+      optimisticData: { ...data, unreadCount: 0 },
+      rollbackOnError: true,
+      throwOnError: false,
+      revalidate: false,
+    });
   }, [data, mutate]);
 
   return {

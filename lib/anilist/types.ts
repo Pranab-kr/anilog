@@ -1,6 +1,3 @@
-// Shared AniList GraphQL types.
-
-/** AniList MediaList status values. */
 export type AniListStatus =
   | "CURRENT"
   | "PLANNING"
@@ -12,11 +9,9 @@ export type AniListStatus =
 /** AniList media type. manhwa/manhua are all MANGA on AniList's side. */
 export type AniListMediaType = "ANIME" | "MANGA";
 
-/** The connected viewer (Viewer query). */
 export interface AniListViewer {
   id: number;
   name: string;
-  avatar?: string | null;
 }
 
 /** A single entry inside a MediaListCollection list. */
@@ -48,7 +43,6 @@ export interface AniListStatusList {
   entries: AniListListEntry[];
 }
 
-/** Result of fetching a user's full list collection. */
 export interface AniListCollection {
   userId: number;
   lists: AniListStatusList[];

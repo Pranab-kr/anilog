@@ -2,7 +2,6 @@
 
 import useSWR from "swr";
 import { getUserMediaStatuses } from "@/actions/media";
-import type { MediaStatus } from "@/actions/media";
 
 export function useUserMediaStatuses() {
   const { data, error, isLoading, mutate } = useSWR(
@@ -12,7 +11,7 @@ export function useUserMediaStatuses() {
       if (res.success && res.data) {
         return res.data;
       }
-      return {} as Record<number, MediaStatus>;
+      throw new Error(res.error ?? "Failed to load library statuses");
     }
   );
 

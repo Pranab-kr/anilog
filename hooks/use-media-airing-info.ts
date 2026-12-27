@@ -23,7 +23,6 @@ export function useMediaAiringInfo(anilistMediaIds: number[]) {
     },
     {
       dedupingInterval: 5 * 60 * 1000,
-      revalidateOnFocus: false,
     },
   );
 

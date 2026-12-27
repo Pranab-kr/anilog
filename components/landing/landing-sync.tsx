@@ -19,7 +19,7 @@ const STEPS: { step: string; title: string; body: string }[] = [
   {
     step: "03",
     title: "Track here, it lands there",
-    body: "Progress bumps, status changes and deletions sync back automatically — batched and rate-limit aware, so nothing is dropped.",
+    body: "Progress, status changes and deletions sync to your linked AniList account in the background.",
   },
 ];
 
@@ -34,8 +34,8 @@ export function LandingSync() {
 
       <ol className="mt-10 grid gap-4 sm:mt-14 sm:grid-cols-3">
         {STEPS.map((entry, index) => (
-          <Reveal key={entry.step} delay={index * 0.08} className="h-full">
-            <li className="relative h-full rounded-xl border border-border/70 bg-card/50 p-5 shadow-none transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-minimal">
+          <li key={entry.step}>
+            <Reveal delay={index * 0.08} className="relative h-full rounded-xl border border-border/70 bg-card/50 p-5 shadow-none transition-shadow duration-200 ease-[var(--ease-out-soft)] hover:shadow-minimal">
               <span className="font-mono text-xs tracking-[0.2em] text-primary">
                 {entry.step}
               </span>
@@ -52,8 +52,8 @@ export function LandingSync() {
                   className="absolute -right-3 top-1/2 hidden size-4 -translate-y-1/2 text-border sm:block"
                 />
               )}
-            </li>
-          </Reveal>
+            </Reveal>
+          </li>
         ))}
       </ol>
 

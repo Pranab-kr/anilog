@@ -53,7 +53,6 @@ export function buildExportPayload(
   };
 }
 
-// JSON
 
 function toJSON(
   entries: ExportEntry[],
@@ -72,7 +71,6 @@ function toJSON(
   );
 }
 
-// CSV
 
 const CSV_COLUMNS: { header: string; get: (e: ExportEntry) => unknown }[] = [
   { header: "title", get: (e) => e.title },

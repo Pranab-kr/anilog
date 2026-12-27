@@ -40,20 +40,14 @@ async function fetchAniListState(): Promise<AniListState> {
   };
 }
 
-/** Client hook for AniList connection state. */
 export function useAniList() {
-  const { data, isLoading, isValidating, mutate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     ANILIST_CONNECTION_KEY,
     fetchAniListState,
     {
-      revalidateOnFocus: false,
       shouldRetryOnError: false,
     },
   );
-
-  const refresh = useCallback(async () => {
-    await mutate();
-  }, [mutate]);
 
   const disconnect = useCallback(async () => {
     try {
@@ -84,7 +78,7 @@ export function useAniList() {
     connection: data?.connection ?? null,
     configured: data?.configured ?? false,
     loading: isLoading || isValidating,
-    refresh,
+    error: data ? undefined : error,
     disconnect,
   };
 }

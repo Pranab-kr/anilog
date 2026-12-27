@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo, useRef } from "react";
-import useSWR from "swr";
+import { useState, useMemo } from "react";
 import { Snowflake, Flower2, Sun, CloudRain } from "lucide-react";
 import {
   SortDrawer,
@@ -12,8 +11,8 @@ import { cn } from "@/lib/utils";
 import { YearStrip } from "@/components/explore/year-strip";
 import { getSeasonalAnime } from "@/actions/explore";
 import type { ExploreMediaItem } from "@/actions/explore";
-import { ExploreMediaGrid } from "./explore-media-grid";
-import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
+import { PagedMediaGrid } from "./paged-media-grid";
+import { CatalogEntryModal } from "@/components/explore/catalog-entry-modal";
 import { SectionHeader } from "@/components/section-header";
 import { useMobileBreakpoint } from "@/hooks/use-mobile";
 
@@ -41,27 +40,9 @@ export const SEASON_SORT_OPTIONS: SortOptionItem<SortOption>[] = [
   { label: "End date", value: "END_DATE" },
 ];
 
-function getCurrentSeason(): Season {
-  const month = new Date().getMonth() + 1;
-  if (month >= 1 && month <= 3) return "WINTER";
-  if (month >= 4 && month <= 6) return "SPRING";
-  if (month >= 7 && month <= 9) return "SUMMER";
-  return "FALL";
-}
-
-interface PagedState {
-  key: string;
-  items: ExploreMediaItem[];
-  hasNextPage: boolean;
-  page: number;
-  isLoading: boolean;
-  error: string | null;
-}
-
 const START_YEAR = 1990;
-const EMPTY_ITEMS: ExploreMediaItem[] = [];
 
-export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}) {
+export function SeasonBrowser({ initialSeason, initialYear }: { initialSeason: Season; initialYear?: number }) {
   const isMobile = useMobileBreakpoint();
   const perPage = isMobile === true ? 18 : 30;
   const currentYear = useMemo(() => new Date().getFullYear(), []);
@@ -71,106 +52,21 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
     return list;
   }, [currentYear]);
 
-  const [season, setSeason] = useState<Season>(initialSeason ?? getCurrentSeason());
-  const [year, setYear] = useState(currentYear);
+  const [season, setSeason] = useState<Season>(initialSeason);
+  const [year, setYear] = useState(initialYear && years.includes(initialYear) ? initialYear : currentYear);
   const [sort, setSort] = useState<SortOption>("POPULARITY_DESC");
   const [filterOpen, setFilterOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<ExploreMediaItem | null>(null);
-  const [pagedState, setPagedState] = useState<PagedState | null>(null);
-  const requestIdRef = useRef(0);
 
   const cacheKey =
     isMobile === undefined
       ? null
       : `explore-season:${season}:${year}:${sort}:${perPage}`;
 
-  const {
-    data: firstPage,
-    error: firstError,
-    isLoading: firstLoading,
-  } = useSWR(
-    cacheKey,
-    async () => {
-      const res = await getSeasonalAnime(season, year, sort, 1, perPage);
-      if (!res.success || !res.data) {
-        throw new Error(res.error ?? "Failed to load");
-      }
-      return {
-        items: res.data,
-        hasNextPage: res.hasNextPage ?? false,
-      };
-    },
-    {
-      dedupingInterval: 5 * 60 * 1000,
-      revalidateOnFocus: false,
-    },
-  );
-
-  const activePaged = cacheKey && pagedState?.key === cacheKey ? pagedState : null;
-  const items = activePaged ? activePaged.items : (firstPage?.items ?? EMPTY_ITEMS);
-  const hasNextPage = activePaged
-    ? activePaged.hasNextPage
-    : (firstPage?.hasNextPage ?? false);
-  const page = activePaged ? activePaged.page : 1;
-  const isLoading =
-    isMobile === undefined || (activePaged ? activePaged.isLoading : firstLoading);
-  const error = activePaged
-    ? activePaged.error
-    : firstError instanceof Error
-      ? firstError.message
-      : null;
-
-  const fetchPage = useCallback(
-    async (newPage: number, append: boolean) => {
-      if (!cacheKey) return;
-      if (newPage === 1 && !append) {
-        requestIdRef.current++;
-        setPagedState(null);
-        return;
-      }
-
-      const requestId = ++requestIdRef.current;
-      const baseItems = append ? items : [];
-      setPagedState({
-        key: cacheKey,
-        items: baseItems,
-        hasNextPage,
-        page,
-        isLoading: true,
-        error: null,
-      });
-
-      const res = await getSeasonalAnime(season, year, sort, newPage, perPage);
-      if (requestId !== requestIdRef.current) return;
-
-      if (res.success && res.data) {
-        setPagedState({
-          key: cacheKey,
-          items: append ? [...baseItems, ...res.data] : res.data,
-          hasNextPage: res.hasNextPage ?? false,
-          page: newPage,
-          isLoading: false,
-          error: null,
-        });
-      } else {
-        setPagedState({
-          key: cacheKey,
-          items: baseItems,
-          hasNextPage,
-          page,
-          isLoading: false,
-          error: res.error ?? "Failed to load",
-        });
-      }
-    },
-    [cacheKey, hasNextPage, items, page, perPage, season, sort, year],
-  );
-
   const selectedSeasonObj = SEASON_ICONS.find((s) => s.value === season)!;
 
   return (
     <div className="space-y-5">
-      {/* Header */}
       <SectionHeader
         eyebrow="Season"
         title={`${selectedSeasonObj.label} ${year}`}
@@ -186,10 +82,8 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
         }
       />
 
-      {/* Year strip */}
       <YearStrip years={years} value={year} onChange={setYear} />
 
-      {/* Season icon strip */}
       <div className="flex gap-2">
         {SEASON_ICONS.map((s) => (
           <button
@@ -211,19 +105,13 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
         ))}
       </div>
 
-      {/* Grid */}
-      <ExploreMediaGrid
-        items={items}
-        isLoading={isLoading}
-        error={error}
-        hasNextPage={hasNextPage}
-        page={page}
-        onLoadMore={() => void fetchPage(page + 1, true)}
-        onGoToPage={(p) => void fetchPage(p, false)}
+      <PagedMediaGrid
+        key={cacheKey}
+        cacheKey={cacheKey}
+        fetchPage={(page) => getSeasonalAnime(season, year, sort, page, perPage)}
         onAddToList={setSelectedItem}
       />
 
-      {/* Sort drawer */}
       {filterOpen && (
         <SortDrawer
           open={filterOpen}
@@ -234,20 +122,7 @@ export function SeasonBrowser({ initialSeason }: { initialSeason?: Season } = {}
         />
       )}
 
-      {/* Quick-add modal */}
-      {selectedItem && (
-        <LazyAddMediaModal
-          open={!!selectedItem}
-          onOpenChange={(open) => {
-            if (!open) setSelectedItem(null);
-          }}
-          defaultType={selectedItem.type === "MANGA" ? "manga" : "anime"}
-          prefillAnilistId={selectedItem.id}
-          prefillTitle={selectedItem.title.english ?? selectedItem.title.romaji ?? ""}
-          prefillCover={selectedItem.coverImage.extraLarge ?? selectedItem.coverImage.large ?? undefined}
-          prefillEpisodes={selectedItem.episodes ?? selectedItem.chapters ?? undefined}
-        />
-      )}
+      <CatalogEntryModal item={selectedItem} onClose={() => setSelectedItem(null)} />
     </div>
   );
 }

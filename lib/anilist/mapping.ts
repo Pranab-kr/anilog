@@ -3,8 +3,6 @@
 import type { AniListListEntry, AniListMediaType, AniListStatus } from "./types";
 import type { MediaStatus, MediaType } from "@/actions/media";
 
-/** Mapping between AniList and the local media model. */
-
 const TO_LOCAL: Record<string, MediaStatus> = {
   CURRENT: "watching",
   REPEATING: "rewatching",
@@ -14,7 +12,6 @@ const TO_LOCAL: Record<string, MediaStatus> = {
   PLANNING: "plan",
 };
 
-/** Map an AniList MediaListStatus to our local MediaStatus. */
 export function anilistStatusToLocal(status: string | null): MediaStatus {
   if (!status) return "plan";
   return TO_LOCAL[status] ?? "plan";
@@ -29,7 +26,6 @@ const TO_ANILIST: Record<MediaStatus, AniListStatus> = {
   plan: "PLANNING",
 };
 
-/** Map our local MediaStatus to the closest AniList MediaListStatus. */
 export function localStatusToAnilist(status: MediaStatus): AniListStatus {
   return TO_ANILIST[status] ?? "PLANNING";
 }
@@ -39,7 +35,6 @@ export function anilistTypeToLocal(type: AniListMediaType | null): MediaType {
   return type === "ANIME" ? "anime" : "manga";
 }
 
-/** Pick the best available title for display. */
 export function pickTitle(entry: {
   title: { romaji: string | null; english: string | null; native: string | null };
 }): string {
@@ -53,7 +48,6 @@ export function pickTotal(entry: AniListListEntry): number | null {
   return m.chapters;
 }
 
-/** Cover image: prefer large, fall back to medium. */
 export function pickCover(entry: {
   coverImage: { large: string | null; medium: string | null };
 }): string | null {

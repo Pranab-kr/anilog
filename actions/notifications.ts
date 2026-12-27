@@ -33,7 +33,6 @@ async function getAccessToken(): Promise<string | null> {
   return row ? decryptAniListToken(row.accessToken) : null;
 }
 
-/** Fetch the notification feed. */
 export async function getAniListNotifications(
   markRead = false,
 ): Promise<{ success: boolean; data?: NotificationFeed; error?: string }> {
@@ -41,7 +40,6 @@ export async function getAniListNotifications(
     const accessToken = await getAccessToken();
     if (!accessToken) return { success: true, data: DISCONNECTED };
 
-    // Read the unread count before resetting only when we're not clearing it.
     const unreadCount = markRead ? 0 : await getUnreadCount(accessToken);
     const { notifications } = await getNotifications(accessToken, {
       perPage: 15,

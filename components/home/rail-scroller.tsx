@@ -2,18 +2,15 @@
 
 import { useCallback, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 /** The horizontal scroller both home rails sit on, plus its paging arrows. */
 export function RailScroller({
   children,
   label,
-  className,
 }: {
   children: React.ReactNode;
   /** Names the rail in the arrows' accessible labels. */
   label: string;
-  className?: string;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
@@ -31,15 +28,12 @@ export function RailScroller({
     <div className="group/rail relative">
       <div
         ref={scrollerRef}
-        className={cn(
-          "no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-2 sm:mx-0 sm:gap-4 sm:px-0",
-          className,
-        )}
+        className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-2 sm:mx-0 sm:gap-4 sm:px-0"
       >
         {children}
       </div>
 
-      {/* pointer-events-none on the overlay, re-enabled on the buttons alone   otherwise this layer would sit across the rai. */}
+      {/* Only the arrows should intercept clicks on the rail. */}
       <div className="pointer-events-none absolute inset-y-0 -left-2 -right-2 hidden items-center justify-between sm:flex">
         <button
           type="button"

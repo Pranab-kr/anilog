@@ -49,13 +49,13 @@ function EditMediaForm({
 	const [notes, setNotes] = useState(item.notes || "");
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
-	const { editMedia, removeMedia } = useMediaStore();
+	const editMedia = useMediaStore((state) => state.editMedia);
+	const removeMedia = useMediaStore((state) => state.removeMedia);
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
 		setIsSubmitting(true);
 
-		// Parse and clamp rating
 		const parsedRating =
 			rating.trim() === ""
 				? null
@@ -95,7 +95,8 @@ function EditMediaForm({
 			setIsSubmitting(true);
 			const result = await removeMedia(item.id);
 			if (result.success) {
-				toast.success(`Deleted "${item.title}" successfully`);
+				if (result.warning) toast.warning(result.warning);
+				else toast.success(`Deleted "${item.title}" successfully`);
 				onOpenChange(false);
 			} else {
 				toast.error(result.error || "Failed to delete entry");
@@ -128,9 +129,13 @@ function EditMediaForm({
 						Update your status and progress details for this entry.
 					</DialogDescription>
 				</DialogHeader>
+				{item.anilistSyncStatus === "failed" && (
+					<p role="alert" className="mt-3 text-xs text-destructive [overflow-wrap:anywhere]">
+						AniList sync failed. {item.anilistSyncError || "Save this entry to retry."}
+					</p>
+				)}
 
 				<div className="grid gap-4 py-4">
-						{/* Cover Image & Info Display */}
 						{coverImage && (
 							<div className="flex min-w-0 gap-3 items-start rounded-lg border bg-muted/20 p-3 sm:gap-4">
 								<div className="relative aspect-[2/3] w-16 overflow-hidden rounded-md border shrink-0">
@@ -152,7 +157,6 @@ function EditMediaForm({
 							</div>
 						)}
 
-						{/* Status */}
 						<div className="space-y-2">
 							<Label htmlFor="edit-status">Status</Label>
 							<Select
@@ -165,29 +169,15 @@ function EditMediaForm({
 									<SelectValue>{statusDisplayMap[status]}</SelectValue>
 								</SelectTrigger>
 								<SelectContent>
-									<SelectItem value="watching">
-										{statusDisplayMap.watching}
-									</SelectItem>
-									<SelectItem value="rewatching">
-										{statusDisplayMap.rewatching}
-									</SelectItem>
-									<SelectItem value="completed">
-										{statusDisplayMap.completed}
-									</SelectItem>
-									<SelectItem value="paused">
-										{statusDisplayMap.paused}
-									</SelectItem>
-									<SelectItem value="dropped">
-										{statusDisplayMap.dropped}
-									</SelectItem>
-									<SelectItem value="plan">{statusDisplayMap.plan}</SelectItem>
+									{Object.entries(statusDisplayMap).map(([value, label]) => (
+										<SelectItem key={value} value={value}>{label}</SelectItem>
+									))}
 								</SelectContent>
 							</Select>
 						</div>
 
-						{/* Progress */}
 						<div className="space-y-2">
-							<Label>{progressLabel}</Label>
+							<Label htmlFor="edit-progress">{progressLabel}</Label>
 							<div className="flex items-center gap-2">
 								<Input
 									id="edit-progress"
@@ -202,6 +192,7 @@ function EditMediaForm({
 								<span className="text-muted-foreground">/</span>
 								<Input
 									id="edit-total"
+									aria-label={`Total ${progressLabel.toLowerCase()}`}
 									type="number"
 									value={total}
 									onChange={(e) => setTotal(Number(e.target.value))}
@@ -213,7 +204,6 @@ function EditMediaForm({
 							</div>
 							</div>
 
-							{/* Repeat count */}
 							<div className="space-y-2">
 								<Label
 									htmlFor="edit-rewatch-count"
@@ -234,7 +224,6 @@ function EditMediaForm({
 								/>
 							</div>
 
-							{/* Rating */}
 						<div className="space-y-2">
 							<Label
 								htmlFor="edit-rating"
@@ -262,7 +251,6 @@ function EditMediaForm({
 							</div>
 						</div>
 
-						{/* Notes */}
 						<div className="space-y-2">
 							<Label htmlFor="edit-notes">Notes</Label>
 							<Textarea

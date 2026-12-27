@@ -38,9 +38,9 @@ export function SortDrawer<T extends string>({
       <SheetContent
         side={isMobile ? "bottom" : "right"}
         className={cn(
-          "gap-0 p-6",
+          "gap-0 overflow-y-auto overscroll-contain p-6",
           isMobile
-            ? "h-auto max-h-[70vh] rounded-t-2xl"
+            ? "h-auto max-h-[70dvh] rounded-t-2xl"
             : "w-full sm:max-w-xs",
         )}
       >

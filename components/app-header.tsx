@@ -38,13 +38,11 @@ export function AppHeader({ userName, title }: AppHeaderProps) {
 
   return (
     <>
-      {/* The sentinel. */}
       <div ref={sentinelRef} aria-hidden="true" className="h-px w-full -mb-px" />
 
       <header
         className={cn(
           "sticky top-0 z-50 w-full border-b bg-app-shell/98 md:bg-app-shell/92 md:backdrop-blur-md",
-          /* The chrome is earned, not permanent. */
           "transition-[border-color,box-shadow] duration-200 ease-[var(--ease-out-soft)]",
           scrolled
             ? "border-hairline shadow-[0_6px_20px_-16px_rgb(0_0_0/0.6)]"

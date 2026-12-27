@@ -9,7 +9,7 @@ import { SPRING_MARKER } from "@/lib/motion";
 import { exploreSearch } from "@/actions/explore";
 import type { ExploreMediaItem } from "@/actions/explore";
 import { ExploreMediaGrid } from "./explore-media-grid";
-import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
+import { CatalogEntryModal } from "@/components/explore/catalog-entry-modal";
 
 type MediaFilter = "ALL" | "ANIME" | "MANGA";
 
@@ -28,34 +28,30 @@ export function ExploreSearch() {
   const requestIdRef = useRef(0);
 
   const runSearch = useCallback(
-    async (term: string, f: MediaFilter, newPage: number, append = false) => {
-      if (term.trim().length < 2) {
-        setResults([]);
-        setError(null);
-        setHasNextPage(false);
-        setPage(1);
-        return;
-      }
+    async (term: string, f: MediaFilter, newPage: number, mode: "reset" | "append" | "replace" = "reset") => {
       const requestId = ++requestIdRef.current;
       setIsLoading(true);
       setError(null);
-      if (!append) setResults([]);
-      const res = await exploreSearch(
-        term,
-        f === "ALL" ? undefined : f,
-        newPage,
-        20,
-      );
-      if (requestId !== requestIdRef.current) return;
-      setIsLoading(false);
-      if (res.success && res.data) {
-        setResults((prev) => (append ? [...prev, ...res.data!] : res.data!));
-        setHasNextPage(res.hasNextPage ?? false);
-        setPage(newPage);
-      } else {
-        setError(res.error ?? "Search failed");
+      if (mode === "reset") {
         setResults([]);
         setHasNextPage(false);
+        setPage(1);
+      }
+      try {
+        const res = await exploreSearch(term, f === "ALL" ? undefined : f, newPage, 20);
+        if (requestId !== requestIdRef.current) return;
+        const data = res.data;
+        if (!res.success || !data) {
+          setError(res.error ?? "Search failed");
+          return;
+        }
+        setResults((prev) => mode === "append" ? [...prev, ...data] : data);
+        setHasNextPage(res.hasNextPage ?? false);
+        setPage(newPage);
+      } catch {
+        if (requestId === requestIdRef.current) setError("Search failed");
+      } finally {
+        if (requestId === requestIdRef.current) setIsLoading(false);
       }
     },
     [],
@@ -78,6 +74,7 @@ export function ExploreSearch() {
 
   const handleClear = () => {
     setQuery("");
+    setIsLoading(false);
     setSubmittedQuery("");
     setResults([]);
     setError(null);
@@ -93,7 +90,6 @@ export function ExploreSearch() {
 
   return (
     <div className="space-y-4">
-      {/* Search bar */}
       <form className="relative" onSubmit={handleSubmit}>
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
         <Input
@@ -102,7 +98,6 @@ export function ExploreSearch() {
           placeholder="Anime, Manga, and More…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          /* The one field on the page that is the page   sized above the shared Input default and left at the theme's own input. */
           className="h-12 rounded-xl pl-10 pr-20 text-body sm:h-12"
         />
         <AnimatePresence initial={false}>
@@ -134,7 +129,6 @@ export function ExploreSearch() {
         </button>
       </form>
 
-      {/* Media type filter pills */}
       <div className="flex gap-2">
         {(["ALL", "ANIME", "MANGA"] as MediaFilter[]).map((f) => (
           <button
@@ -164,11 +158,6 @@ export function ExploreSearch() {
         ))}
       </div>
 
-      {/* Results */}
-      {isLoading && results.length === 0 && (
-        <ExploreMediaGrid items={[]} isLoading />
-      )}
-
       {!isLoading && !submittedQuery && results.length === 0 && (
         <div className="flex flex-col items-center justify-center h-48 text-muted-foreground gap-3">
           <div className="p-4 rounded-full bg-muted">
@@ -187,33 +176,21 @@ export function ExploreSearch() {
         </div>
       )}
 
-      {!isLoading && error && results.length === 0 && (
-        <ExploreMediaGrid items={[]} error={error} />
-      )}
-
-      {results.length > 0 && (
+      {submittedQuery && !isEmpty && (
         <ExploreMediaGrid
           items={results}
+          error={error}
+          onRetry={() => runSearch(submittedQuery, filter, 1)}
           isLoading={isLoading}
           hasNextPage={hasNextPage}
           page={page}
-          onLoadMore={() => runSearch(submittedQuery, filter, page + 1, true)}
-          onGoToPage={(p) => runSearch(submittedQuery, filter, p, false)}
+          onLoadMore={() => runSearch(submittedQuery, filter, page + 1, "append")}
+          onGoToPage={(p) => runSearch(submittedQuery, filter, p, "replace")}
           onAddToList={setSelectedItem}
         />
       )}
 
-      {selectedItem && (
-        <LazyAddMediaModal
-          open={!!selectedItem}
-          onOpenChange={(open) => { if (!open) setSelectedItem(null); }}
-          defaultType={selectedItem.type === "MANGA" ? "manga" : "anime"}
-          prefillAnilistId={selectedItem.id}
-          prefillTitle={selectedItem.title.english ?? selectedItem.title.romaji ?? ""}
-          prefillCover={selectedItem.coverImage.extraLarge ?? selectedItem.coverImage.large ?? undefined}
-          prefillEpisodes={selectedItem.episodes ?? selectedItem.chapters ?? undefined}
-        />
-      )}
+      <CatalogEntryModal item={selectedItem} onClose={() => setSelectedItem(null)} />
     </div>
   );
 }

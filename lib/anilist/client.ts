@@ -3,15 +3,12 @@ import { cache } from "react";
 import { cacheGet, cacheSet, hashKey, isCacheEnabled } from "@/lib/cache";
 import type {
   AniListCollection,
-  AniListListEntry,
   AniListMediaType,
   AniListSearchResult,
   AniListStatus,
   AniListStatusList,
   AniListViewer,
 } from "./types";
-
-/** Minimal AniList GraphQL client. */
 
 const ANILIST_ENDPOINT = "https://graphql.anilist.co";
 const MAX_RETRIES = 3;
@@ -23,7 +20,7 @@ export class AniListError extends Error {
     readonly status: number,
     readonly retryAfterMs?: number,
   ) {
-    super(message);
+    super(status === 401 ? "Reconnect your AniList account in Settings and try again." : message);
     this.name = "AniListError";
   }
 }
@@ -86,8 +83,7 @@ export async function anilistFetch<T>(
   options: AniListFetchOptions = {},
 ): Promise<T> {
   // Never cache authenticated responses — they are per-user.
-  const cacheable = options.revalidate !== undefined && !accessToken;
-  if (cacheable && options.revalidate !== undefined) {
+  if (!accessToken && options.revalidate !== undefined) {
     return (await memoizedPublicFetch(
       query,
       JSON.stringify(variables),
@@ -173,7 +169,6 @@ async function anilistFetchUncached<T>(
       lastError = err;
       if (attempt < MAX_RETRIES) {
         await sleep(Math.min(2 ** attempt * 1000, MAX_RETRY_AFTER_MS));
-        continue;
       }
     }
   }
@@ -193,7 +188,7 @@ const MEDIA_FRAGMENT = `
   status
   progress
   repeat
-  score(format: POINT_10)
+  score(format: POINT_10_DECIMAL)
   notes
   updatedAt
   startedAt { year month day }
@@ -226,12 +221,7 @@ export async function getMediaListCollection(
   accessToken?: string,
 ): Promise<AniListCollection> {
   const data = await anilistFetch<{
-    MediaListCollection: {
-      lists: Array<{
-        status: AniListStatus | null;
-        entries: Array<Omit<AniListListEntry, never>>;
-      }>;
-    };
+    MediaListCollection: { lists: AniListStatusList[] };
   }>(
     `query ($userId: Int!, $type: MediaType!) {
       MediaListCollection(userId: $userId, type: $type) {
@@ -252,7 +242,7 @@ export async function getMediaListCollection(
   return { userId, lists };
 }
 
-/** Save (create or update) a media list entry. Returns the entry id. */
+/** Save (create or update) a media list entry. */
 export async function saveMediaListEntry(
   input: {
     mediaId: number;
@@ -263,11 +253,18 @@ export async function saveMediaListEntry(
     notes?: string;
   },
   accessToken: string,
-): Promise<number> {
-  const data = await anilistFetch<{ SaveMediaListEntry: { id: number } }>(
-    `mutation ($mediaId: Int!, $status: MediaListStatus!, $progress: Int!, $repeat: Int, $score: Float, $notes: String) {
-      SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress, repeat: $repeat, score: $score, notes: $notes) {
-        id
+): Promise<{ id: number; updatedAt: number }> {
+  if ((input.repeat ?? 0) > 1000) {
+    throw new AniListError("AniList accepts at most 1,000 repeats. Lower the repeat count to sync.", 400);
+  }
+  if (input.notes && Array.from(input.notes).length > 6000) {
+    throw new AniListError("AniList notes are limited to 6,000 characters. Shorten the notes to sync.", 400);
+  }
+
+  const data = await anilistFetch<{ SaveMediaListEntry: { id: number; updatedAt: number } }>(
+    `mutation ($mediaId: Int!, $status: MediaListStatus!, $progress: Int!, $repeat: Int, $scoreRaw: Int, $notes: String) {
+      SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress, repeat: $repeat, scoreRaw: $scoreRaw, notes: $notes) {
+        id updatedAt
       }
     }`,
     {
@@ -275,12 +272,13 @@ export async function saveMediaListEntry(
       status: input.status,
       progress: input.progress,
       repeat: input.repeat ?? 0,
-      score: input.score ?? 0,
+      // score uses the viewer's preferred scale. scoreRaw is always out of 100.
+      scoreRaw: Math.round((input.score ?? 0) * 10),
       notes: input.notes ?? null,
     },
     accessToken,
   );
-  return data.SaveMediaListEntry.id;
+  return data.SaveMediaListEntry;
 }
 
 /** Delete a media list entry by its AniList entry id. */
@@ -288,13 +286,16 @@ export async function deleteMediaListEntry(
   entryId: number,
   accessToken: string,
 ): Promise<void> {
-  await anilistFetch<{ DeleteMediaListEntry: { deleted: boolean } }>(
+  const data = await anilistFetch<{ DeleteMediaListEntry: { deleted: boolean } }>(
     `mutation ($id: Int!) {
       DeleteMediaListEntry(id: $id) { deleted }
     }`,
     { id: entryId },
     accessToken,
   );
+  if (!data.DeleteMediaListEntry.deleted) {
+    throw new Error("AniList did not confirm deletion of the entry");
+  }
 }
 
 /** Search anime/manga by title. Public — no token needed. */

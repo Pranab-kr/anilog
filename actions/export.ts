@@ -52,8 +52,7 @@ export async function exportLocalLibrary(
       notes: row.notes,
       anilistMediaId: row.anilistMediaId,
       startedAt: null,
-      completedAt:
-        row.status === "completed" ? row.updatedAt.toISOString() : null,
+      completedAt: null,
       updatedAt: row.updatedAt.toISOString(),
     }));
 

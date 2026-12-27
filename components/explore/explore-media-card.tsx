@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { mutate } from "swr";
 import { cn } from "@/lib/utils";
 import type { ExploreMediaItem } from "@/actions/explore";
+import { AiringCountdown } from "./airing-countdown";
 import { Badge } from "@/components/ui/badge";
 import { statusDisplayMap, useMediaStore } from "@/store/media-store";
 import type { MediaStatus } from "@/actions/media";
@@ -21,14 +22,13 @@ interface ExploreMediaCardProps {
   className?: string;
 }
 
-function formatAiringTime(seconds: number): string {
-  const hours = Math.floor(seconds / 3600);
-  const days = Math.floor(hours / 24);
-  if (days > 0) return `${days}d ${hours % 24}h`;
-  return `${hours}h`;
-}
+const mangaLabels = {
+  ...statusDisplayMap,
+  watching: "Reading",
+  rewatching: "Rereading",
+  plan: "Plan to Read",
+};
 
-/** One button in the hover action bar. */
 function QuickAction({
   label,
   active,
@@ -51,10 +51,7 @@ function QuickAction({
       aria-pressed={active}
       title={label}
       disabled={disabled}
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
+      onClick={onClick}
       className={cn(
         "focus-ring-inset flex h-7 flex-1 items-center justify-center rounded-md text-white",
         /* `scale`, not `transform` — Tailwind v4 emits scale-* as the `scale` property. */
@@ -80,7 +77,8 @@ export const ExploreMediaCard = memo(function ExploreMediaCard({
   const cover = item.coverImage.extraLarge ?? item.coverImage.large;
   /* Grid posters paint at ~180px; using `large` avoids decoding 4x larger textures. */
   const thumb = item.coverImage.large ?? item.coverImage.extraLarge;
-  const isAnime = item.type === "ANIME";
+  const isAnime = item.type !== "MANGA";
+  const labels = isAnime ? statusDisplayMap : mangaLabels;
   const airedYear = item.seasonYear ?? item.startDate?.year;
 
   const [isActionLoading, setIsActionLoading] = useState(false);
@@ -88,58 +86,46 @@ export const ExploreMediaCard = memo(function ExploreMediaCard({
   const handleQuickAction = async (statusToSet: MediaStatus) => {
     if (isActionLoading) return;
     if (userStatus === statusToSet) {
-      toast.info(`"${title}" is already marked as ${statusDisplayMap[statusToSet]}`);
+      toast.info(`"${title}" is already marked as ${labels[statusToSet]}`);
       return;
     }
 
     setIsActionLoading(true);
-    const { getMediaByAnilistId, createMedia, updateMedia } = await import("@/actions/media");
-
-    // Optimistically update UI status indicator dot instantly
-    void mutate(
-      "user-media-statuses",
-      (curr: Record<number, MediaStatus> | undefined) => ({
-        ...curr,
-        [item.id]: statusToSet,
-      }),
-      false,
-    );
-
     try {
+      const { getMediaByAnilistId, createMedia, updateMedia } = await import("@/actions/media");
       const res = await getMediaByAnilistId(item.id);
-      if (res.success && res.data) {
-        const editRes = await updateMedia({
-          id: res.data.id,
-          status: statusToSet,
-        });
-        if (editRes.success) {
-          toast.success(`Updated "${title}" to ${statusDisplayMap[statusToSet]}`);
-          useMediaStore.getState().markStale();
-        } else {
-          toast.error(editRes.error || "Failed to update entry");
-        }
-      } else {
-        const createRes = await createMedia({
-          title,
-          type: item.type === "MANGA" ? "manga" : "anime",
-          status: statusToSet,
-          coverImage: cover,
-          total: item.episodes ?? item.chapters ?? null,
-          anilistMediaId: item.id,
-        });
-        if (createRes.success) {
-          toast.success(`Added "${title}" to ${statusDisplayMap[statusToSet]}`);
-          useMediaStore.getState().markStale();
-        } else {
-          toast.error(createRes.error || "Failed to add entry");
-        }
+      if (!res.success) {
+        toast.error(res.error || "Failed to check your list");
+        return;
       }
 
-      void mutate("user-media-statuses");
+      const result = res.data
+        ? await updateMedia({ id: res.data.id, status: statusToSet })
+        : await createMedia({
+            title,
+            type: isAnime ? "anime" : "manga",
+            status: statusToSet,
+            coverImage: cover,
+            total: item.episodes ?? item.chapters ?? null,
+            anilistMediaId: item.id,
+          });
+      if (!result.success) {
+        toast.error(result.error || "Failed to save entry");
+        return;
+      }
+
+      toast.success(`${res.data ? "Updated" : "Added"} "${title}" to ${labels[statusToSet]}`);
+      useMediaStore.getState().markStale();
+      void mutate(
+        "user-media-statuses",
+        (curr: Record<number, MediaStatus> | undefined) => ({
+          ...curr,
+          [item.id]: result.data?.status ?? statusToSet,
+        }),
+      );
     } catch (err) {
       console.error("Quick action error:", err);
       toast.error("An error occurred during quick action");
-      void mutate("user-media-statuses");
     } finally {
       setIsActionLoading(false);
     }
@@ -152,18 +138,13 @@ export const ExploreMediaCard = memo(function ExploreMediaCard({
         "shadow-rest transition-[box-shadow,scale] duration-200 ease-[var(--ease-out-soft)] hover:z-10 hover:shadow-lift focus-visible:shadow-lift focus-within:shadow-lift active:scale-[0.985] motion-reduce:active:scale-100",
         className,
       )}
-      onClick={() => onAddToList?.(item)}
-      onKeyDown={(event) => {
-        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-          event.preventDefault();
-          onAddToList?.(item);
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label={`${userStatus ? "Edit" : "Add"} ${title}`}
     >
-      {/* Cover image */}
+      <button
+        type="button"
+        aria-label={`${userStatus ? "Edit" : "Add"} ${title}`}
+        className="focus-ring-inset absolute inset-0 z-10 rounded-xl"
+        onClick={() => onAddToList?.(item)}
+      />
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-muted">
         {thumb ? (
           <Image
@@ -185,7 +166,6 @@ export const ExploreMediaCard = memo(function ExploreMediaCard({
           </div>
         )}
 
-        {/* Score chip. */}
         {score !== null && (
           <div className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-1.5 py-0.5 text-micro font-semibold tabular-nums text-white">
             <Star className="size-2.5 fill-status-paused text-status-paused" />
@@ -195,29 +175,23 @@ export const ExploreMediaCard = memo(function ExploreMediaCard({
 
         {/* Next airing. Steps aside for the action bar on hover. */}
         {item.nextAiringEpisode && (
-          <div className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-1 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] text-white transition-opacity duration-200 ease-[var(--ease-out-soft)] md:group-hover:opacity-0">
+          <div className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-1 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] text-white transition-opacity duration-200 ease-[var(--ease-out-soft)] md:group-hover:opacity-0 md:group-focus-within:opacity-0">
             <Clock className="size-2.5 shrink-0 text-status-watching" />
             <span className="truncate">
-              Ep {item.nextAiringEpisode.episode} in{" "}
-              {formatAiringTime(item.nextAiringEpisode.timeUntilAiring)}
+              Ep {item.nextAiringEpisode.episode}{" "}
+              <AiringCountdown airingAt={item.nextAiringEpisode.airingAt} />
             </span>
           </div>
         )}
 
         {/* Touch devices get one clear add/edit affordance; omitted once desktop is confirmed. */}
         {isMobile !== false && (
-          <button
-            type="button"
-            aria-label={userStatus ? `Edit ${title}` : `Add ${title} to list`}
-            title={userStatus ? "Edit entry" : "Add to list"}
-            className="focus-ring-inset absolute right-1.5 top-1.5 z-20 flex size-8 items-center justify-center rounded-full bg-black/70 text-white shadow-md active:scale-90 md:hidden"
-            onClick={(event) => {
-              event.stopPropagation();
-              onAddToList?.(item);
-            }}
+          <span
+            aria-hidden="true"
+            className="absolute right-1.5 top-1.5 flex size-8 items-center justify-center rounded-full bg-black/70 text-white shadow-md md:hidden"
           >
             {userStatus ? <Pencil className="size-3.5" /> : <Plus className="size-4" />}
-          </button>
+          </span>
         )}
 
         {/* Desktop hover actions; omitted on touch devices to cut ~1,100+ unused DOM nodes on /home. */}
@@ -225,17 +199,17 @@ export const ExploreMediaCard = memo(function ExploreMediaCard({
           <>
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-0 transition-opacity duration-200 ease-[var(--ease-out-soft)] group-hover:opacity-100 md:block"
+              className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-0 transition-opacity duration-200 ease-[var(--ease-out-soft)] group-hover:opacity-100 group-focus-within:opacity-100 md:block"
             />
-            <div className="absolute inset-x-0 bottom-0 z-20 hidden translate-y-1 gap-1 p-1.5 opacity-0 transition-[opacity,translate] duration-200 ease-[var(--ease-out-soft)] group-hover:translate-y-0 group-hover:opacity-100 group-hover:transform-gpu md:flex">
+            <div className="absolute inset-x-0 bottom-0 z-20 hidden translate-y-1 gap-1 p-1.5 opacity-0 transition-[opacity,translate] duration-200 ease-[var(--ease-out-soft)] group-hover:translate-y-0 group-hover:opacity-100 group-hover:transform-gpu group-focus-within:translate-y-0 group-focus-within:opacity-100 md:flex">
               <QuickAction
-                label="Set to Watching"
+                label={`Set to ${labels.watching}`}
                 active={userStatus === "watching"}
                 activeClassName="bg-status-watching text-background hover:bg-status-watching"
                 disabled={isActionLoading}
                 onClick={() => handleQuickAction("watching")}
               >
-                <Play className="size-3.5 fill-current" />
+                {isAnime ? <Play className="size-3.5 fill-current" /> : <BookOpen className="size-3.5" />}
               </QuickAction>
               <QuickAction
                 label="Set to Completed"
@@ -247,7 +221,7 @@ export const ExploreMediaCard = memo(function ExploreMediaCard({
                 <Check className="size-3.5" />
               </QuickAction>
               <QuickAction
-                label="Plan to Watch"
+                label={labels.plan}
                 active={userStatus === "plan"}
                 activeClassName="bg-status-plan text-background hover:bg-status-plan"
                 disabled={isActionLoading}
@@ -267,14 +241,13 @@ export const ExploreMediaCard = memo(function ExploreMediaCard({
         )}
       </div>
 
-      {/* Info */}
       <div className="flex h-[76px] flex-col justify-start p-2.5">
         <div className="flex min-w-0 items-start gap-1.5">
           {userStatus && (
             <span
               data-status={userStatus}
               className="status-dot mt-1.5 size-2 shrink-0 rounded-full"
-              title={statusDisplayMap[userStatus] || "In List"}
+              title={labels[userStatus] || "In List"}
             />
           )}
           <p className="line-clamp-2 min-w-0 flex-1 overflow-hidden text-meta font-medium leading-snug text-foreground [overflow-wrap:anywhere]">

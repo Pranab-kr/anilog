@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import type { MediaPage } from "@/actions/media";
 import { MediaList } from "@/components/media-list";
-import { useMediaStore } from "@/store/media-store";
+import { isDefaultLibrary, useMediaStore } from "@/store/media-store";
 
 export function MediaTabs({ initialPage }: { initialPage?: MediaPage }) {
 	const hydrateInitialPage = useMediaStore((state) => state.hydrateInitialPage);
@@ -11,14 +11,8 @@ export function MediaTabs({ initialPage }: { initialPage?: MediaPage }) {
 
 	useEffect(() => {
 		const state = useMediaStore.getState();
-		const isDefaultView =
-			state.activeMediaType === "anime" &&
-			state.activeFilter === "All" &&
-			state.searchQuery === "" &&
-			state.page === 1 &&
-			state.activeSort === "updatedAt";
 
-		if (initialPage && !state.hasFetched && isDefaultView) {
+		if (initialPage && !state.hasFetched && !state.isStale && isDefaultLibrary(state)) {
 			hydrateInitialPage(initialPage);
 			return;
 		}

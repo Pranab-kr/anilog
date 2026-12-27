@@ -6,6 +6,8 @@ import * as schema from "@/schema";
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 
+export const googleEnabled = Boolean(googleClientId && googleClientSecret);
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "pg",

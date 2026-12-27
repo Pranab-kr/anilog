@@ -9,21 +9,23 @@ import { sendInngestEvent } from "@/lib/inngest/client";
 import { anilistAccount, anilistImportJob } from "@/schema/media-schema";
 import { normalizeAniListUsername } from "@/lib/anilist/importer";
 
-export interface ImportJob {
-  id: string;
-  source: "connected" | "public";
-  status: "queued" | "running" | "completed" | "failed";
-  username: string | null;
-  anilistUserId: number | null;
-  imported: number;
-  updated: number;
-  errors: string | null;
-  error: string | null;
-  createdAt: Date;
-  startedAt: Date | null;
-  completedAt: Date | null;
-  updatedAt: Date;
-}
+const jobFields = {
+  id: anilistImportJob.id,
+  source: anilistImportJob.source,
+  status: anilistImportJob.status,
+  username: anilistImportJob.username,
+  anilistUserId: anilistImportJob.anilistUserId,
+  imported: anilistImportJob.imported,
+  updated: anilistImportJob.updated,
+  errors: anilistImportJob.errors,
+  error: anilistImportJob.error,
+  createdAt: anilistImportJob.createdAt,
+  startedAt: anilistImportJob.startedAt,
+  completedAt: anilistImportJob.completedAt,
+  updatedAt: anilistImportJob.updatedAt,
+};
+
+export type ImportJob = Pick<typeof anilistImportJob.$inferSelect, keyof typeof jobFields>;
 
 export interface QueuedImport {
   jobId: string;
@@ -52,17 +54,9 @@ export async function importPublicAniListList(
         source: "public",
         username: normalizedUsername,
       })
-      .returning();
+      .returning(jobFields);
 
-    const enqueued = await enqueueImportJob(user.id, job.id);
-    if (!enqueued.ok) {
-      return { success: false, error: enqueued.error };
-    }
-
-    return {
-      success: true,
-      data: { jobId: job.id, job: job as ImportJob },
-    };
+    return await enqueueImportJob(user.id, job);
   } catch (error) {
     console.error("Import enqueue error:", error);
     return {
@@ -98,17 +92,9 @@ export async function syncFromAniList(): Promise<{
         username: acct.anilistUsername,
         anilistUserId: acct.anilistUserId,
       })
-      .returning();
+      .returning(jobFields);
 
-    const enqueued = await enqueueImportJob(user.id, job.id);
-    if (!enqueued.ok) {
-      return { success: false, error: enqueued.error };
-    }
-
-    return {
-      success: true,
-      data: { jobId: job.id, job: job as ImportJob },
-    };
+    return await enqueueImportJob(user.id, job);
   } catch (error) {
     console.error("Sync enqueue error:", error);
     return {
@@ -125,7 +111,7 @@ export async function getAniListImportJob(
   try {
     const user = await getCurrentUser();
     const [job] = await db
-      .select()
+      .select(jobFields)
       .from(anilistImportJob)
       .where(and(eq(anilistImportJob.id, jobId), eq(anilistImportJob.userId, user.id)));
 
@@ -133,7 +119,7 @@ export async function getAniListImportJob(
       return { success: false, error: "Import job not found" };
     }
 
-    return { success: true, data: job as ImportJob };
+    return { success: true, data: job };
   } catch (error) {
     console.error("Import job lookup error:", error);
     return {
@@ -146,8 +132,9 @@ export async function getAniListImportJob(
 
 async function enqueueImportJob(
   userId: string,
-  jobId: string,
-): Promise<{ ok: boolean; error?: string }> {
+  job: ImportJob,
+) {
+  const jobId = job.id;
   const result = await sendInngestEvent({
     name: "anilist/import.requested",
     data: { userId, jobId },
@@ -164,8 +151,8 @@ async function enqueueImportJob(
         updatedAt: new Date(),
       })
       .where(and(eq(anilistImportJob.id, jobId), eq(anilistImportJob.userId, userId)));
-    return { ok: false, error: message };
+    return { success: false, error: message };
   }
 
-  return { ok: true };
+  return { success: true, data: { jobId, job } };
 }

@@ -51,7 +51,6 @@ export default async function HomePage() {
     <AppShell>
       <AppHeader userName={user.name} />
       <PageFrame>
-        {/* Three movements, not one list. */}
         <div className="space-y-10 sm:space-y-12">
           <Suspense fallback={<SpotlightSkeleton />}>
             <SpotlightSection />
