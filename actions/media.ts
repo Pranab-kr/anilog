@@ -1,5 +1,6 @@
 "use server";
 
+import { progressTotal } from "@/lib/media-progress";
 import { db } from "@/lib/db";
 import { media } from "@/schema/media-schema";
 import { getCurrentUser } from "@/lib/auth-session";
@@ -264,10 +265,17 @@ export async function getMediaPage(input: MediaPageInput = {}): Promise<{
   }
 }
 
+interface MediaUpdateResult {
+  success: boolean;
+  data?: MediaItem;
+  error?: string;
+  promptForRating?: boolean;
+}
+
 // UPDATE - Update media
 export async function updateMedia(
   rawInput: UpdateMediaInput,
-): Promise<{ success: boolean; data?: MediaItem; error?: string }> {
+): Promise<MediaUpdateResult> {
   try {
     const user = await getCurrentUser();
     const parsed = updateMediaSchema.safeParse(rawInput);
@@ -326,7 +334,7 @@ export async function updateMedia(
     if (input.rating !== undefined) updateData.rating = input.rating;
     if (input.notes !== undefined) updateData.notes = input.notes;
 
-    const nextStatus = input.status ?? (existing.status as MediaStatus);
+    let nextStatus = input.status ?? existing.status;
     const nextTotal = input.total === undefined ? existing.total : input.total;
     let nextProgress = input.progress ?? existing.progress;
 
@@ -339,7 +347,17 @@ export async function updateMedia(
       nextProgress = 0;
     }
 
-    if (input.status !== undefined) updateData.status = nextStatus;
+    // Only infer completion when the editor left the status unchanged.
+    const finishedAnime =
+      (input.type ?? existing.type) === "anime" &&
+      nextStatus === existing.status &&
+      (nextStatus === "watching" || nextStatus === "rewatching" || nextStatus === "plan") &&
+      nextTotal !== null &&
+      existing.progress < nextTotal &&
+      nextProgress === nextTotal;
+    if (finishedAnime) nextStatus = "completed";
+
+    if (nextStatus !== existing.status) updateData.status = nextStatus;
     if (input.progress !== undefined || nextProgress !== existing.progress) {
       updateData.progress = Math.max(0, nextProgress);
     }
@@ -377,6 +395,7 @@ export async function updateMedia(
     return {
       success: true,
       data: updatedMedia as MediaItem,
+      promptForRating: finishedAnime && updatedMedia.rating === null,
     };
   } catch (error) {
     console.error("Error updating media:", error);
@@ -391,10 +410,11 @@ export async function updateMedia(
 export async function updateMediaProgress(
   id: string,
   progress: number,
-): Promise<{ success: boolean; data?: MediaItem; error?: string }> {
+  episodes?: number,
+): Promise<MediaUpdateResult> {
   try {
     const user = await getCurrentUser();
-    const parsed = updateMediaProgressSchema.safeParse({ id, progress });
+    const parsed = updateMediaProgressSchema.safeParse({ id, progress, episodes });
     if (!parsed.success) {
       return {
         success: false,
@@ -417,11 +437,16 @@ export async function updateMediaProgress(
       };
     }
 
+    const total = progressTotal(existing, parsed.data.episodes);
+    if (total !== null && validProgress > total) {
+      return { success: false, error: "Progress cannot exceed total" };
+    }
+
     // Auto-update status based on progress
     let newStatus: MediaStatus = existing.status as MediaStatus;
     if (validProgress === 0 && existing.status !== "rewatching") {
       newStatus = "plan";
-    } else if (existing.total && validProgress >= existing.total) {
+    } else if (validProgress === total) {
       newStatus = "completed";
     } else if (validProgress > 0 && existing.status === "plan") {
       // Only bump plan -> watching; preserve watching/paused/dropped/rewatching
@@ -429,16 +454,18 @@ export async function updateMediaProgress(
     }
 
     const updatedAt = new Date();
-    const completesRewatch =
-      existing.status === "rewatching" &&
-      existing.total !== null &&
-      existing.progress < existing.total &&
-      validProgress >= existing.total;
+    const finished =
+      validProgress === total &&
+      (existing.progress < total ||
+        (existing.progress === total && existing.status !== "completed"));
+    const completesRewatch = finished && existing.status === "rewatching";
 
     const [updatedMedia] = await db
       .update(media)
       .set({
-        progress: Math.max(0, validProgress),
+        progress: validProgress,
+        // Save a newly announced total with the final episode.
+        ...(finished && !existing.total ? { total } : {}),
         status: newStatus,
         rewatchCount: completesRewatch
           ? existing.rewatchCount + 1
@@ -462,6 +489,7 @@ export async function updateMediaProgress(
     return {
       success: true,
       data: updatedMedia as MediaItem,
+      promptForRating: finished && updatedMedia.type === "anime",
     };
   } catch (error) {
     console.error("Error updating progress:", error);

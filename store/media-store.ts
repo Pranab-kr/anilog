@@ -11,6 +11,7 @@ import {
   type UpdateMediaInput,
 } from "@/actions/media";
 
+import { progressTotal } from "@/lib/media-progress";
 import { create } from "zustand";
 import { mutate } from "swr";
 
@@ -43,7 +44,14 @@ interface MediaStore {
     background?: boolean;
   }) => Promise<void>;
   editMedia: (input: UpdateMediaInput) => Promise<{ success: boolean; error?: string }>;
-  updateProgress: (id: string, delta: number) => Promise<{ success: boolean; error?: string }>;
+  ratingQueue: MediaItem[];
+  enqueueRating: (item: MediaItem) => void;
+  dismissRating: (item: MediaItem) => void;
+  updateProgress: (
+    id: string,
+    delta: number,
+    episodes?: number,
+  ) => Promise<{ success: boolean; error?: string }>;
   removeMedia: (id: string) => Promise<{ success: boolean; error?: string }>;
 }
 
@@ -56,21 +64,30 @@ const pendingProgressCommits = new Map<string, PendingProgressCommit>();
 const PROGRESS_COMMIT_DELAY_MS = 700;
 let latestFetchId = 0;
 
+function cancelPendingProgress(id: string) {
+  const pending = pendingProgressCommits.get(id);
+  if (pending) {
+    clearTimeout(pending.timer);
+    pendingProgressCommits.delete(id);
+  }
+  return pending;
+}
+
 export const useMediaStore = create<MediaStore>((set, get) => {
-  const commitProgressNow = async (id: string, targetProgress: number) => {
-    const result = await updateMediaProgress(id, targetProgress);
+  const commitProgressNow = async (id: string, targetProgress: number, episodes?: number) => {
+    const result = await updateMediaProgress(id, targetProgress, episodes);
     if (!result.success) {
       set({ error: result.error || "Failed to update progress" });
       await get().fetchMedia();
       return { success: false, error: result.error };
     }
 
-    if (result.data) {
+    const saved = result.data;
+    if (saved) {
       set((state) => ({
-        media: state.media.map((item) =>
-          item.id === id ? result.data! : item,
-        ),
+        media: state.media.map((item) => item.id === id ? saved : item),
       }));
+      if (result.promptForRating) get().enqueueRating(saved);
     }
     void mutate("user-media-statuses");
     return { success: true };
@@ -86,6 +103,20 @@ export const useMediaStore = create<MediaStore>((set, get) => {
 
   return {
     media: [],
+    ratingQueue: [],
+    enqueueRating: (item) =>
+      set((state) =>
+        state.ratingQueue.some((queued) => queued.id === item.id)
+          ? state
+          : { ratingQueue: [...state.ratingQueue, item] },
+      ),
+    // A delayed save may close a dismissed dialog, even after another rewatch.
+    dismissRating: (item) =>
+      set((state) =>
+        state.ratingQueue[0] === item
+          ? { ratingQueue: state.ratingQueue.slice(1) }
+          : state,
+      ),
     total: 0,
     page: 1,
     pageSize: 24,
@@ -197,25 +228,31 @@ export const useMediaStore = create<MediaStore>((set, get) => {
     editMedia: async (input) => {
       set({ isLoading: true, error: null });
 
+      // An older debounced +1 must not overwrite progress saved in the editor.
+      const pending = input.progress !== undefined ? cancelPendingProgress(input.id) : undefined;
+
       const result = await updateMedia(input);
 
       if (result.success && result.data) {
         await get().fetchMedia({ background: true });
+        if (result.promptForRating) get().enqueueRating(result.data);
         void mutate("user-media-statuses");
         return { success: true };
       } else {
+        if (pending) void commitProgressNow(input.id, pending.progress);
         set({ error: result.error || "Failed to update media", isLoading: false });
         return { success: false, error: result.error };
       }
     },
 
     // Update progress with delta (+1 or -1)
-    updateProgress: async (id, delta) => {
+    updateProgress: async (id, delta, episodes) => {
       const item = get().media.find((m) => m.id === id);
       if (!item) return { success: false, error: "Media not found" };
 
       const newProgress = Math.max(0, item.progress + delta);
-      if (item.total && newProgress > item.total) {
+      const total = progressTotal(item, episodes);
+      if (total !== null && newProgress > total) {
         return { success: false, error: "Progress cannot exceed total" };
       }
 
@@ -228,7 +265,7 @@ export const useMediaStore = create<MediaStore>((set, get) => {
                 status:
                   newProgress === 0 && m.status !== "rewatching"
                     ? "plan"
-                    : m.total && newProgress >= m.total
+                    : newProgress === total
                     ? "completed"
                     : m.status === "plan"
                     ? "watching"
@@ -238,14 +275,10 @@ export const useMediaStore = create<MediaStore>((set, get) => {
         ),
       }));
 
-      const existingPending = pendingProgressCommits.get(id);
-      if (existingPending) {
-        clearTimeout(existingPending.timer);
-        pendingProgressCommits.delete(id);
-      }
+      cancelPendingProgress(id);
 
-      if (item.total && newProgress >= item.total) {
-        return commitProgressNow(id, newProgress);
+      if (newProgress === total) {
+        return commitProgressNow(id, newProgress, episodes);
       }
 
       const timer = setTimeout(() => {
@@ -258,11 +291,7 @@ export const useMediaStore = create<MediaStore>((set, get) => {
     },
 
     removeMedia: async (id) => {
-      const existingPending = pendingProgressCommits.get(id);
-      if (existingPending) {
-        clearTimeout(existingPending.timer);
-        pendingProgressCommits.delete(id);
-      }
+      cancelPendingProgress(id);
 
       const previousMedia = get().media;
 

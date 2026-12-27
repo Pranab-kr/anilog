@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { MoreVertical, Edit2, Trash2, Plus, Minus, Loader2, Star, Radio, RotateCcw } from "lucide-react"
+import { Check, MoreVertical, Edit2, Trash2, Plus, Minus, Loader2, Star, Radio, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -23,17 +23,10 @@ import { useMediaStore, statusDisplayMap } from "@/store/media-store"
 import { toast } from "sonner"
 import type { MediaAiringInfo, MediaItem } from "@/actions/media"
 import Image from "next/image"
+import { progressTotal } from "@/lib/media-progress"
 
 const LazyEditMediaModal = dynamic(
   () => import("@/components/edit-media-modal").then((m) => m.EditMediaModal),
-  { ssr: false },
-)
-
-const LazyRateCompletionModal = dynamic(
-  () =>
-    import("@/components/rate-completion-modal").then(
-      (m) => m.RateCompletionModal,
-    ),
   { ssr: false },
 )
 
@@ -47,7 +40,6 @@ export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCard
   const removeMedia = useMediaStore((state) => state.removeMedia)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
-  const [isRatingOpen, setIsRatingOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
   const {
@@ -56,13 +48,17 @@ export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCard
     status,
     progress,
     rewatchCount,
-    total,
     coverImage,
     type,
     anilistSyncStatus,
   } = item
 
-  const displayTotal = total ?? airingInfo?.episodes ?? null
+  const displayTotal = progressTotal(item, airingInfo?.episodes)
+  // Allow a title already stuck at its total to finish without another episode.
+  const canFinish =
+    type === "anime" &&
+    progress === displayTotal &&
+    (status === "watching" || status === "rewatching")
   const progressPercentage = displayTotal
     ? Math.min(100, (progress / displayTotal) * 100)
     : 0
@@ -75,20 +71,8 @@ export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCard
       : null
 
   const handleProgress = async (delta: number) => {
-    const completesAnime =
-      delta > 0 &&
-      type === "anime" &&
-      total !== null &&
-      progress < total &&
-      progress + delta >= total
-    const result = await updateProgress(id, delta)
-    if (!result.success && result.error) {
-      toast.error(result.error)
-      return
-    }
-    if (completesAnime) {
-      setIsRatingOpen(true)
-    }
+    const result = await updateProgress(id, delta, displayTotal ?? undefined)
+    if (!result.success) toast.error(result.error || "Failed to update progress")
   }
 
   const handleDelete = async () => {
@@ -216,13 +200,17 @@ export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCard
                     <Button
                       size="sm"
                       className="h-10 min-w-14 rounded-full px-4 text-sm font-semibold active:scale-90 sm:size-7 sm:min-w-0 sm:px-0"
-                      onClick={() => handleProgress(1)}
-                      disabled={displayTotal ? progress >= displayTotal : false}
-                      title="Add one to progress"
-                      aria-label={`Add one to progress for ${title}`}
+                      onClick={() => handleProgress(canFinish ? 0 : 1)}
+                      disabled={!canFinish && displayTotal !== null && progress >= displayTotal}
+                      title={canFinish ? "Mark completed" : "Add one to progress"}
+                      aria-label={canFinish ? `Mark ${title} completed` : `Add one to progress for ${title}`}
                     >
-                      <Plus className="hidden size-3 sm:block" />
-                      <span className="sm:hidden">+1</span>
+                      {canFinish ? <Check className="size-4" /> : (
+                        <>
+                          <Plus className="hidden size-3 sm:block" />
+                          <span className="sm:hidden">+1</span>
+                        </>
+                      )}
                     </Button>
                   </div>
                 </div>
@@ -242,17 +230,9 @@ export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCard
 
       {isEditOpen && (
         <LazyEditMediaModal
-          item={item}
+          item={{ ...item, total: displayTotal }}
           open={isEditOpen}
           onOpenChange={setIsEditOpen}
-        />
-      )}
-
-      {isRatingOpen && (
-        <LazyRateCompletionModal
-          item={item}
-          open={isRatingOpen}
-          onOpenChange={setIsRatingOpen}
         />
       )}
 

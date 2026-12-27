@@ -2,13 +2,15 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { mutate } from "swr";
 import { updateMediaProgress, type MediaItem } from "@/actions/media";
 import { RailScroller } from "@/components/home/rail-scroller";
 import { SectionHeader } from "@/components/section-header";
 import { useMediaStore } from "@/store/media-store";
+import { useMediaAiringInfo } from "@/hooks/use-media-airing-info";
+import { progressTotal } from "@/lib/media-progress";
 import { cn } from "@/lib/utils";
 
 /** The user's own in-progress entries. */
@@ -16,16 +18,22 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
   const [items, setItems] = useState<MediaItem[]>(initialItems);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
+  const { airingInfo } = useMediaAiringInfo(
+    items.flatMap((item) =>
+      !item.total && item.anilistMediaId ? [item.anilistMediaId] : [],
+    ),
+  );
+
   useEffect(() => {
     setItems(initialItems);
   }, [initialItems]);
 
   if (items.length === 0) return null;
 
-  const handleIncrement = async (item: MediaItem) => {
+  const handleIncrement = async (item: MediaItem, total: number | null) => {
     if (pendingId) return;
-    const nextProgress = item.progress + 1;
-    if (item.total !== null && nextProgress > item.total) return;
+    const nextProgress = item.progress === total ? total : item.progress + 1;
+    if (total !== null && nextProgress > total) return;
 
     const previousItems = items;
     setPendingId(item.id);
@@ -35,7 +43,7 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
       ),
     );
 
-    const result = await updateMediaProgress(item.id, nextProgress);
+    const result = await updateMediaProgress(item.id, nextProgress, total ?? undefined);
     setPendingId(null);
 
     if (!result.success) {
@@ -44,10 +52,14 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
       return;
     }
 
-    if (result.data) {
+    const saved = result.data;
+    if (saved) {
       setItems((current) =>
-        current.map((entry) => (entry.id === item.id ? result.data! : entry)),
+        saved.status === "completed"
+          ? current.filter((entry) => entry.id !== item.id)
+          : current.map((entry) => (entry.id === item.id ? saved : entry)),
       );
+      if (result.promptForRating) useMediaStore.getState().enqueueRating(saved);
     }
     useMediaStore.getState().markStale();
     void mutate("user-media-statuses");
@@ -63,10 +75,12 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
 
       <RailScroller label="Continue watching">
         {items.map((item) => {
-          const pct = item.total
-            ? Math.min(100, (item.progress / item.total) * 100)
-            : 0;
-          const atEnd = item.total !== null && item.progress >= item.total;
+          const total = progressTotal(
+            item,
+            item.anilistMediaId ? airingInfo[item.anilistMediaId]?.episodes : null,
+          );
+          const pct = total ? Math.min(100, (item.progress / total) * 100) : 0;
+          const atEnd = item.progress === total;
           const isPending = pendingId === item.id;
 
           return (
@@ -103,7 +117,7 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
                       {item.progress}
                       <span className="text-white/65">
                         {" "}
-                        / {item.total ?? "?"}
+                        / {total ?? "?"}
                       </span>
                     </span>
                   </div>
@@ -120,10 +134,10 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
                 {/* Log an episode without leaving home. */}
                 <button
                   type="button"
-                  aria-label={`Add one to ${item.title}`}
-                  title="Add one to progress"
-                  disabled={atEnd || isPending}
-                  onClick={() => handleIncrement(item)}
+                  aria-label={atEnd ? `Mark ${item.title} completed` : `Add one to ${item.title}`}
+                  title={atEnd ? "Mark completed" : "Add one to progress"}
+                  disabled={isPending || (total !== null && item.progress > total)}
+                  onClick={() => handleIncrement(item, total)}
                   className={cn(
                     "focus-ring-inset absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-black/70 text-white shadow-md transition-[opacity,scale,background-color] duration-200 ease-[var(--ease-out-soft)]",
                     "hover:bg-black/85 active:scale-90 disabled:opacity-0",
@@ -131,7 +145,7 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
                     isPending && "animate-pulse",
                   )}
                 >
-                  <Plus className="size-4" />
+                  {atEnd ? <Check className="size-4" /> : <Plus className="size-4" />}
                 </button>
               </div>
 

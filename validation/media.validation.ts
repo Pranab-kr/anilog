@@ -64,4 +64,5 @@ export const updateMediaSchema = z.object({
 export const updateMediaProgressSchema = z.object({
   id: z.string().uuid("Invalid media ID"),
   progress: z.number().int().min(0).max(100_000),
+  episodes: z.number().int().positive().max(100_000).optional(),
 });
