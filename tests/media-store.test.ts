@@ -59,7 +59,7 @@ describe("library writes", () => {
     await vi.waitFor(() => expect(store().media).toHaveLength(0));
     expect(getMediaPage).toHaveBeenCalledWith(expect.objectContaining({ status: "watching" }));
     expect(store().ratingQueue.map((item) => item.id)).toEqual(["first", "second"]);
-    store().dismissRating("first");
+    store().dismissRating(store().ratingQueue[0]);
     expect(store().ratingQueue.map((item) => item.id)).toEqual(["second"]);
   });
 

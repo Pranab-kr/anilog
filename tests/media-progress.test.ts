@@ -89,6 +89,39 @@ describe("episode completion", () => {
     expect(useMediaStore.getState().ratingQueue).toEqual([entry]);
   });
 
+  it("keeps overlapping Home and library prompts after the cards leave the page", async () => {
+    const { updateProgress, enqueueRating, dismissRating } = useMediaStore.getState();
+    const homeItem: MediaItem = {
+      ...entry, id: "home", title: "Home anime", status: "completed", progress: 13,
+    };
+    const saving = updateProgress(id, 1, 13);
+    enqueueRating(homeItem);
+    useMediaStore.setState({ media: [] });
+    await saving;
+    expect(useMediaStore.getState().ratingQueue).toEqual([homeItem, entry]);
+
+    dismissRating(homeItem);
+    // A late save callback from the first dialog must leave the next one open.
+    dismissRating(homeItem);
+    expect(useMediaStore.getState().ratingQueue).toEqual([entry]);
+    dismissRating(entry);
+    expect(useMediaStore.getState().ratingQueue).toEqual([]);
+  });
+
+  it("deduplicates prompts and ignores a stale close for an earlier rewatch", () => {
+    const { enqueueRating, dismissRating } = useMediaStore.getState();
+    const first = { ...entry, status: "completed" as const };
+    enqueueRating(first);
+    enqueueRating({ ...first });
+    expect(useMediaStore.getState().ratingQueue).toEqual([first]);
+    dismissRating(first);
+
+    const rewatch = { ...first, rewatchCount: 1 };
+    enqueueRating(rewatch);
+    dismissRating(first);
+    expect(useMediaStore.getState().ratingQueue).toEqual([rewatch]);
+  });
+
   it("saves each acknowledged increment immediately and prefers the saved total", async () => {
     entry.total = 14;
     const { updateProgress } = useMediaStore.getState();
@@ -136,7 +169,7 @@ describe("episode completion", () => {
     await editMedia({ id, progress: 13, total: 13, status: "watching" });
     expect(entry.status).toBe("completed");
     expect(useMediaStore.getState().ratingQueue).toEqual([entry]);
-    dismissRating(id);
+    dismissRating(entry);
     await editMedia({ id, rating: 9.5 });
     expect(useMediaStore.getState().ratingQueue).toEqual([]);
     expect(entry).toMatchObject({ status: "completed", rating: 9.5 });

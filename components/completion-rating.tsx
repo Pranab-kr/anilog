@@ -23,7 +23,7 @@ export function CompletionRating() {
       item={item}
       open
       onOpenChange={(open) => {
-        if (!open) dismissRating(item.id)
+        if (!open) dismissRating(item)
       }}
     />
   )

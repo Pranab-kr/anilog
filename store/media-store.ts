@@ -46,7 +46,7 @@ interface MediaStore {
   editMedia: (input: UpdateMediaInput) => Promise<{ success: boolean; error?: string }>;
   ratingQueue: MediaItem[];
   enqueueRating: (item: MediaItem) => void;
-  dismissRating: (id: string) => void;
+  dismissRating: (item: MediaItem) => void;
   updateProgress: (
     entry: string | MediaItem,
     delta: number,
@@ -101,12 +101,19 @@ export const useMediaStore = create<MediaStore>((set, get) => {
   return {
     media: [],
     ratingQueue: [],
-    enqueueRating: (item) => set((state) => ({
-      ratingQueue: [...state.ratingQueue.filter((entry) => entry.id !== item.id), item],
-    })),
-    dismissRating: (id) => set((state) => ({
-      ratingQueue: state.ratingQueue.filter((item) => item.id !== id),
-    })),
+    enqueueRating: (item) =>
+      set((state) =>
+        state.ratingQueue.some((queued) => queued.id === item.id)
+          ? state
+          : { ratingQueue: [...state.ratingQueue, item] },
+      ),
+    // A delayed save may close a dismissed dialog, even after another rewatch.
+    dismissRating: (item) =>
+      set((state) =>
+        state.ratingQueue[0] === item
+          ? { ratingQueue: state.ratingQueue.slice(1) }
+          : state,
+      ),
     waitForProgress: async () => {
       while (pending.size) {
         await Promise.all(Array.from(pending.values(), (write) => write.finished));
@@ -264,7 +271,7 @@ export const useMediaStore = create<MediaStore>((set, get) => {
         .catch(() => ({ success: false, error: "Failed to delete media" }));
       if (!result.success) return result;
 
-      get().dismissRating(id);
+      set((state) => ({ ratingQueue: state.ratingQueue.filter((item) => item.id !== id) }));
       set((state) => ({ media: state.media.filter((item) => item.id !== id) }));
       await get().fetchMedia({ background: true });
       void mutate("user-media-statuses");
