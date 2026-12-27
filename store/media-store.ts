@@ -44,8 +44,9 @@ interface MediaStore {
     background?: boolean;
   }) => Promise<void>;
   editMedia: (input: UpdateMediaInput) => Promise<{ success: boolean; error?: string }>;
-  ratingItem: MediaItem | null;
-  setRatingItem: (item: MediaItem | null) => void;
+  ratingQueue: MediaItem[];
+  enqueueRating: (item: MediaItem) => void;
+  dismissRating: (item: MediaItem) => void;
   updateProgress: (
     id: string,
     delta: number,
@@ -84,9 +85,9 @@ export const useMediaStore = create<MediaStore>((set, get) => {
     const saved = result.data;
     if (saved) {
       set((state) => ({
-        ratingItem: result.promptForRating ? saved : state.ratingItem,
         media: state.media.map((item) => item.id === id ? saved : item),
       }));
+      if (result.promptForRating) get().enqueueRating(saved);
     }
     void mutate("user-media-statuses");
     return { success: true };
@@ -102,8 +103,20 @@ export const useMediaStore = create<MediaStore>((set, get) => {
 
   return {
     media: [],
-    ratingItem: null,
-    setRatingItem: (ratingItem) => set({ ratingItem }),
+    ratingQueue: [],
+    enqueueRating: (item) =>
+      set((state) =>
+        state.ratingQueue.some((queued) => queued.id === item.id)
+          ? state
+          : { ratingQueue: [...state.ratingQueue, item] },
+      ),
+    // A delayed save may close a dismissed dialog, even after another rewatch.
+    dismissRating: (item) =>
+      set((state) =>
+        state.ratingQueue[0] === item
+          ? { ratingQueue: state.ratingQueue.slice(1) }
+          : state,
+      ),
     total: 0,
     page: 1,
     pageSize: 24,
@@ -222,7 +235,7 @@ export const useMediaStore = create<MediaStore>((set, get) => {
 
       if (result.success && result.data) {
         await get().fetchMedia({ background: true });
-        if (result.promptForRating) set({ ratingItem: result.data });
+        if (result.promptForRating) get().enqueueRating(result.data);
         void mutate("user-media-statuses");
         return { success: true };
       } else {

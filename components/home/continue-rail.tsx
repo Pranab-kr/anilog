@@ -59,7 +59,7 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
           ? current.filter((entry) => entry.id !== item.id)
           : current.map((entry) => (entry.id === item.id ? saved : entry)),
       );
-      if (result.promptForRating) useMediaStore.getState().setRatingItem(saved);
+      if (result.promptForRating) useMediaStore.getState().enqueueRating(saved);
     }
     useMediaStore.getState().markStale();
     void mutate("user-media-statuses");
