@@ -33,9 +33,10 @@ const LazyEditMediaModal = dynamic(
 interface MediaCardProps {
   item: MediaItem
   airingInfo?: MediaAiringInfo
+  loadingTotal?: boolean
 }
 
-export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCardProps) {
+export const MediaCard = memo(function MediaCard({ item, airingInfo, loadingTotal }: MediaCardProps) {
   const updateProgress = useMediaStore((state) => state.updateProgress)
   const removeMedia = useMediaStore((state) => state.removeMedia)
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -72,7 +73,7 @@ export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCard
 
   const handleProgress = async (delta: number) => {
     const result = await updateProgress(id, delta, displayTotal ?? undefined)
-    if (!result.success) toast.error(result.error || "Failed to update progress")
+    if (!result.success) toast.error(result.error || "Failed to update progress", { id: `progress-${id}` })
   }
 
   const handleDelete = async () => {
@@ -80,7 +81,8 @@ export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCard
     const result = await removeMedia(id)
     setIsDeleting(false)
     if (result.success) {
-      toast.success(`"${title}" deleted`)
+      if (result.warning) toast.warning(result.warning)
+      else toast.success(`"${title}" deleted`)
       setIsDeleteOpen(false)
     } else {
       toast.error(result.error || "Failed to delete")
@@ -133,7 +135,7 @@ export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCard
                     <MoreVertical className="size-4" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => setIsEditOpen(true)} className="gap-2">
+                    <DropdownMenuItem disabled={loadingTotal} onClick={() => setIsEditOpen(true)} className="gap-2">
                       <Edit2 className="size-4" /> Edit Details
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setIsDeleteOpen(true)} className="gap-2 text-destructive">
@@ -180,7 +182,7 @@ export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCard
                       </div>
                     ) : null}
                     {anilistSyncStatus === "failed" ? (
-                      <div className="text-[10px] text-destructive">
+                      <div className="text-[10px] text-destructive" title={item.anilistSyncError ?? undefined}>
                         Sync failed
                       </div>
                     ) : null}
@@ -201,11 +203,11 @@ export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCard
                       size="sm"
                       className="h-10 min-w-14 rounded-full px-4 text-sm font-semibold active:scale-90 sm:size-7 sm:min-w-0 sm:px-0"
                       onClick={() => handleProgress(canFinish ? 0 : 1)}
-                      disabled={!canFinish && displayTotal !== null && progress >= displayTotal}
+                      disabled={loadingTotal || (!canFinish && displayTotal !== null && progress >= displayTotal)}
                       title={canFinish ? "Mark completed" : "Add one to progress"}
                       aria-label={canFinish ? `Mark ${title} completed` : `Add one to progress for ${title}`}
                     >
-                      {canFinish ? <Check className="size-4" /> : (
+                      {loadingTotal ? <Loader2 className="size-4 animate-spin" /> : canFinish ? <Check className="size-4" /> : (
                         <>
                           <Plus className="hidden size-3 sm:block" />
                           <span className="sm:hidden">+1</span>
@@ -214,7 +216,12 @@ export const MediaCard = memo(function MediaCard({ item, airingInfo }: MediaCard
                     </Button>
                   </div>
                 </div>
-                <Progress value={progressPercentage} className="h-1.5" />
+                <Progress
+                  aria-label={`Progress for ${title}`}
+                  aria-valuetext={displayTotal ? `${progress} of ${displayTotal}` : String(progress)}
+                  value={progressPercentage}
+                  className="h-1.5"
+                />
                 {item.rating != null && (
                   <div className="flex items-center gap-1 text-meta text-status-paused">
                     <Star className="size-3 fill-current" />

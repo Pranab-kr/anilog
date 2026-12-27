@@ -13,15 +13,13 @@ import {
 	Upload,
 	LogOut,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { mutate } from "swr";
-import { useRouter } from "next/navigation";
-import { authClient } from "@/lib/auth-client";
+import { authClient, navigateAfterAuth } from "@/lib/auth-client";
 import {
 	type ImportJob,
 	importPublicAniListList,
-	syncFromAniList,
 } from "@/actions/anilist-import";
 import { deleteAllMedia } from "@/actions/media";
 import { exportAniListLibrary, exportLocalLibrary } from "@/actions/export";
@@ -47,7 +45,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useAniList } from "@/hooks/use-anilist";
-import { useAniListJobPoller } from "@/hooks/use-anilist-import-job";
+import { pollJob, useAniListSync } from "@/hooks/use-anilist-import-job";
 import { useMediaStore } from "@/store/media-store";
 
 const CONFIRM_WORD = "DELETE";
@@ -59,6 +57,8 @@ const EXPORT_FORMATS: { label: string; value: ExportFormat }[] = [
 ];
 
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+	import_active: "Wait for the current import to finish, then reconnect AniList.",
+	connection_failed: "Could not connect to AniList. Please try again.",
 	invalid_state: "AniList authorization expired or failed security verification. Please try again.",
 	no_code: "AniList authorization was cancelled or missing an authorization code.",
 	not_logged_in: "Please sign in before connecting your AniList account.",
@@ -69,11 +69,10 @@ export function SettingsForm() {
 		connection,
 		configured,
 		loading: anilistLoading,
+		error: connectionError,
 		disconnect,
 	} = useAniList();
-	const { fetchMedia } = useMediaStore();
-	const { pollJob, isAborted } = useAniListJobPoller();
-	const router = useRouter();
+	const { syncing, syncFromAniListToLibrary } = useAniListSync();
 
 	const [loggingOut, setLoggingOut] = useState(false);
 
@@ -82,93 +81,63 @@ export function SettingsForm() {
 
 	const handleExport = async (format: ExportFormat) => {
 		setExporting(format);
-		const result =
-			exportSource === "anilist"
-				? await exportAniListLibrary(format)
-				: await exportLocalLibrary(format);
-		setExporting(null);
+		try {
+			await useMediaStore.getState().waitForProgress();
+			const result =
+				exportSource === "anilist"
+					? await exportAniListLibrary(format)
+					: await exportLocalLibrary(format);
 
-		if (!result.success || !result.data) {
-			toast.error(result.error ?? "Export failed");
-			return;
+			if (!result.success || !result.data) {
+				toast.error(result.error ?? "Export failed");
+				return;
+			}
+
+			const { content, filename, mimeType } = result.data;
+			const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+			const anchor = document.createElement("a");
+			anchor.href = url;
+			anchor.download = filename;
+			anchor.click();
+			URL.revokeObjectURL(url);
+			toast.success(`Exported ${filename}`);
+		} catch {
+			toast.error("Could not download the export. Please try again.");
+		} finally {
+			setExporting(null);
 		}
-
-		const { content, filename, mimeType } = result.data;
-		const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
-		const anchor = document.createElement("a");
-		anchor.href = url;
-		anchor.download = filename;
-		anchor.click();
-		URL.revokeObjectURL(url);
-		toast.success(`Exported ${filename}`);
 	};
 
 	const handleLogout = async () => {
 		setLoggingOut(true);
-		await authClient.signOut({
-			fetchOptions: {
-				onSuccess: () => {
-					router.push("/login");
-				},
-				onError: (ctx) => {
-					toast.error(ctx.error.message || "Failed to sign out");
-					setLoggingOut(false);
-				},
-			},
-		});
+		try {
+			await useMediaStore.getState().waitForProgress();
+			const { error } = await authClient.signOut();
+			if (error) throw new Error(error.message || "Failed to sign out");
+			navigateAfterAuth("/login");
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Failed to sign out");
+			setLoggingOut(false);
+		}
 	};
 
-	// Disconnect states
 	const [disconnecting, setDisconnecting] = useState(false);
-
-	// Sync states
-	const [syncing, setSyncing] = useState(false);
+	const [connecting, setConnecting] = useState(false);
 	const autoSyncedAfterConnect = useRef(false);
 	const handledOAuthError = useRef(false);
 
-	// Import states
 	const [importUsername, setImportUsername] = useState("");
 	const [importLoading, setImportLoading] = useState(false);
 	const [importResult, setImportResult] = useState<ImportJob | null>(null);
 	const [importError, setImportError] = useState<string | null>(null);
 
-	// Clear list states
 	const [clearDialogOpen, setClearDialogOpen] = useState(false);
 	const [confirmText, setConfirmText] = useState("");
 	const [isDeleting, setIsDeleting] = useState(false);
 
 	const isClearConfirmed = confirmText === CONFIRM_WORD;
 
-	// AniList Sync implementation
-	const syncFromAniListToLibrary = useCallback(async () => {
-		if (syncing) return;
-
-		setSyncing(true);
-		const result = await syncFromAniList();
-
-		if (result.success && result.data) {
-			toast.success("AniList sync queued");
-			const outcome = await pollJob(result.data.jobId);
-			if (outcome.status === "aborted") return;
-
-			if (outcome.status === "completed" && outcome.job) {
-				toast.success(
-					`Synced: ${outcome.job.imported} new, ${outcome.job.updated} updated`,
-				);
-				await fetchMedia();
-			} else if (outcome.status === "failed") {
-				toast.error(outcome.job?.error ?? "Sync failed");
-			} else if (outcome.status === "timeout") {
-				toast.warning("Sync is still running in the background");
-			}
-		} else {
-			toast.error(result.error ?? "Sync failed");
-		}
-
-		if (!isAborted()) {
-			setSyncing(false);
-		}
-	}, [fetchMedia, isAborted, pollJob, syncing]);
+	const busy = syncing || importLoading || isDeleting || disconnecting || connecting;
 
 	// Surface AniList OAuth callback errors from query params
 	useEffect(() => {
@@ -214,95 +183,92 @@ export function SettingsForm() {
 		void syncFromAniListToLibrary();
 	}, [anilistLoading, connection?.connected, syncFromAniListToLibrary]);
 
-	// AniList OAuth connection trigger
 	const handleConnect = async () => {
-		if (!configured) {
-			toast.error("AniList is not configured in env variables.");
-			return;
-		}
-		const { getAniListAuthUrl } = await import("@/actions/anilist");
-		const result = await getAniListAuthUrl();
-		if (result.success && result.url) {
+		setConnecting(true);
+		try {
+			await useMediaStore.getState().waitForProgress();
+			const { getAniListAuthUrl } = await import("@/actions/anilist");
+			const result = await getAniListAuthUrl();
+			if (!result.success || !result.url) {
+				throw new Error(result.error ?? "Failed to get AniList auth URL");
+			}
 			window.location.href = result.url;
-		} else {
-			toast.error(result.error ?? "Failed to get AniList auth URL");
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Failed to connect");
+			setConnecting(false);
 		}
 	};
 
-	// AniList Disconnect trigger
 	const handleDisconnect = async () => {
 		setDisconnecting(true);
-		await disconnect();
-		setDisconnecting(false);
+		try {
+			await useMediaStore.getState().waitForProgress();
+			if (await disconnect()) {
+				setExportSource("local");
+				useMediaStore.getState().markStale();
+				await mutate("anilist-notifications", undefined, { revalidate: false });
+			}
+		} catch {
+			toast.error("Failed to disconnect");
+		} finally {
+			setDisconnecting(false);
+		}
 	};
 
-	// Public AniList Import trigger
 	const handleImport = async (e: React.FormEvent) => {
 		e.preventDefault();
 		const trimmed = importUsername.trim();
-		if (!trimmed) return;
+		if (!trimmed || busy) return;
 
 		setImportLoading(true);
 		setImportResult(null);
 		setImportError(null);
+		try {
+			await useMediaStore.getState().waitForProgress();
+			const res = await importPublicAniListList(trimmed);
+			if (!res.success || !res.data) throw new Error(res.error ?? "Import failed");
 
-		const res = await importPublicAniListList(trimmed);
-
-		if (res.success && res.data) {
 			toast.success("AniList import queued");
 			setImportResult(res.data.job);
-
-			const outcome = await pollJob(res.data.jobId, (job) => {
-				setImportResult(job);
-			});
-			if (outcome.status === "aborted") return;
-
-			if (outcome.status === "completed" && outcome.job) {
-				const total = outcome.job.imported + outcome.job.updated;
-				const message = `Imported ${outcome.job.imported} new, updated ${outcome.job.updated} existing (${total} total)`;
-				if (outcome.job.errors) {
-					toast.warning(`${message}; some items were skipped`);
-				} else {
-					toast.success(message);
-				}
-				await fetchMedia();
-			} else if (outcome.status === "failed") {
-				const message = outcome.job?.error ?? "Import failed";
-				setImportError(message);
-				toast.error(message.split("\n")[0]);
-			} else if (outcome.status === "timeout") {
+			const job = await pollJob(res.data.jobId, setImportResult);
+			if (!job) {
+				setImportResult(null);
 				toast.warning("Import is still running in the background");
+			} else if (job.status === "failed") {
+				throw new Error(job.error ?? "Import failed");
+			} else {
+				const message = `Imported ${job.imported} new and updated ${job.updated} existing entries`;
+				if (job.errors) toast.warning(`${message}. Some items were skipped.`);
+				else toast.success(message);
 			}
-		} else {
-			const message = res.error ?? "Import failed";
+		} catch (error) {
+			const message = error instanceof Error ? error.message : "Import failed";
+			setImportResult(null);
 			setImportError(message);
 			toast.error(message.split("\n")[0]);
-		}
-
-		if (!isAborted()) {
+		} finally {
 			setImportLoading(false);
 		}
 	};
 
-	// Clear Local List trigger
 	const handleClearList = async () => {
-		if (!isClearConfirmed) return;
+		if (!isClearConfirmed || busy) return;
 		setIsDeleting(true);
-
-		const result = await deleteAllMedia();
-
-		setIsDeleting(false);
-
-		if (result.success) {
+		try {
+			await useMediaStore.getState().waitForProgress();
+			const result = await deleteAllMedia();
+			if (!result.success) throw new Error(result.error ?? "Failed to clear list");
 			toast.success(
 				`Cleared ${result.deleted} ${result.deleted === 1 ? "entry" : "entries"} from your list`,
 			);
 			setClearDialogOpen(false);
 			setConfirmText("");
-			await fetchMedia();
+			await useMediaStore.getState().fetchMedia();
 			void mutate("user-media-statuses");
-		} else {
-			toast.error(result.error ?? "Failed to clear list");
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Failed to clear list");
+		} finally {
+			setIsDeleting(false);
 		}
 	};
 
@@ -315,7 +281,7 @@ export function SettingsForm() {
 
 	return (
 		<div className="mx-auto max-w-3xl space-y-5">
-			{/* Card 1: AniList Connection */}
+
 			<Card>
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
@@ -337,6 +303,10 @@ export function SettingsForm() {
 							<Spinner className="size-4" />
 							<span>Checking connection status...</span>
 						</div>
+					) : connectionError ? (
+						<p role="alert" className="text-sm text-destructive">
+							Could not check your AniList connection. Reload to try again.
+						</p>
 					) : !configured ? (
 						<div className="rounded-xl bg-destructive/10 p-3 ring-1 ring-destructive/25 text-sm text-destructive">
 							<p className="font-semibold flex items-center gap-1.5">
@@ -373,7 +343,7 @@ export function SettingsForm() {
 										size="sm"
 										className="gap-1.5 text-xs"
 										onClick={syncFromAniListToLibrary}
-										disabled={syncing}
+										disabled={busy}
 									>
 										<RefreshCw
 											className={`size-3.5 ${syncing ? "animate-spin" : ""}`}
@@ -391,13 +361,18 @@ export function SettingsForm() {
 				</CardContent>
 				{configured && !anilistLoading && (
 					<CardFooter className="justify-end border-t border-hairline py-3">
+						{connection?.connected && (
+							<Button variant="outline" size="sm" onClick={handleConnect} disabled={busy}>
+								Reconnect
+							</Button>
+						)}
 						{connection?.connected ? (
 							<Button
 								variant="destructive"
 								size="sm"
 								className="gap-1.5 text-xs"
 								onClick={handleDisconnect}
-								disabled={disconnecting}
+								disabled={busy}
 							>
 								{disconnecting ? (
 									<Spinner className="size-3.5" />
@@ -411,6 +386,7 @@ export function SettingsForm() {
 								size="sm"
 								className="gap-1.5 text-xs"
 								onClick={handleConnect}
+								disabled={busy}
 							>
 								<Link2 className="size-3.5" />
 								Connect AniList Account
@@ -420,7 +396,6 @@ export function SettingsForm() {
 				)}
 			</Card>
 
-			{/* Card 2: Import Library */}
 			<Card>
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
@@ -453,7 +428,7 @@ export function SettingsForm() {
 							type="submit"
 							size="sm"
 							className="gap-1.5 text-sm shrink-0 w-full sm:w-auto"
-							disabled={importLoading || !importUsername.trim()}
+							disabled={busy || !importUsername.trim()}
 						>
 							{importLoading ? (
 								<>
@@ -531,7 +506,6 @@ export function SettingsForm() {
 				</CardContent>
 			</Card>
 
-			{/* Card 3: Export Library */}
 			<Card>
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
@@ -539,8 +513,8 @@ export function SettingsForm() {
 						Export Library
 					</CardTitle>
 					<CardDescription>
-						Download your list as a file. MAL XML can be re-imported into
-						MyAnimeList, AniList, and Kitsu.
+						Local exports lack MyAnimeList IDs and completion dates. For MAL XML,
+						choose AniList as the source to include IDs where available.
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
@@ -604,7 +578,6 @@ export function SettingsForm() {
 				</CardContent>
 			</Card>
 
-			{/* Card 4: Danger Zone / Clear List */}
 			<Card className="bg-destructive/5 shadow-none ring-1 ring-destructive/25">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2 text-destructive">
@@ -612,7 +585,7 @@ export function SettingsForm() {
 						Danger Zone
 					</CardTitle>
 					<CardDescription className="text-destructive/80">
-						Erase your library. This actions is destructive and cannot be
+						Erase your library. This action cannot be
 						reversed.
 					</CardDescription>
 				</CardHeader>
@@ -634,6 +607,7 @@ export function SettingsForm() {
 						size="sm"
 						className="gap-1.5 text-xs"
 						onClick={() => setClearDialogOpen(true)}
+						disabled={busy}
 					>
 						<Trash2 className="size-3.5" />
 						Clear Local Library
@@ -641,7 +615,6 @@ export function SettingsForm() {
 				</CardFooter>
 			</Card>
 
-			{/* Card 5: Account Settings / Logout */}
 			<Card>
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
@@ -678,7 +651,6 @@ export function SettingsForm() {
 				</CardContent>
 			</Card>
 
-			{/* Clear List Confirmation Dialog */}
 			<Dialog open={clearDialogOpen} onOpenChange={handleOpenClearDialogChange}>
 				<DialogContent className="sm:max-w-[420px]">
 					<DialogHeader>
@@ -739,7 +711,7 @@ export function SettingsForm() {
 							variant="destructive"
 							size="sm"
 							onClick={handleClearList}
-							disabled={!isClearConfirmed || isDeleting}
+							disabled={!isClearConfirmed || busy}
 							className="gap-1.5 text-xs"
 						>
 							{isDeleting ? (

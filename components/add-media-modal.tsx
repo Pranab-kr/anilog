@@ -16,8 +16,9 @@ import { toast } from "sonner";
 import { mutate } from "swr";
 import { searchAniList } from "@/actions/anilist-search";
 import type { AniListSearchResult } from "@/lib/anilist/types";
-import { createMedia } from "@/actions/media";
-import type { MediaItem, MediaStatus, MediaType } from "@/actions/media";
+import { pickCover, pickTitle } from "@/lib/anilist/mapping";
+import { createMedia, getMediaByAnilistId } from "@/actions/media";
+import type { CreateMediaInput, MediaItem, MediaStatus, MediaType } from "@/actions/media";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -30,7 +31,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { useMediaStore } from "@/store/media-store";
+import { useMediaAiringInfo } from "@/hooks/use-media-airing-info";
+import { statusDisplayMap, useMediaStore } from "@/store/media-store";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface AddMediaModalProps {
@@ -46,23 +48,9 @@ interface AddMediaModalProps {
 
 type TabType = "ANIME" | "MANGA";
 
-const STATUS_OPTIONS: { value: MediaStatus; label: string }[] = [
-  { value: "plan", label: "Plan to Watch" },
-  { value: "watching", label: "Watching" },
-  { value: "completed", label: "Completed" },
-  { value: "paused", label: "Paused" },
-  { value: "dropped", label: "Dropped" },
-  { value: "rewatching", label: "Rewatching" },
+const STATUS_OPTIONS: MediaStatus[] = [
+  "plan", "watching", "completed", "paused", "dropped", "rewatching",
 ];
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-function pickTitle(r: AniListSearchResult) {
-  return r.title.english || r.title.romaji || r.title.native || "Untitled";
-}
-
-function pickCover(r: AniListSearchResult) {
-  return r.coverImage.large || r.coverImage.medium || null;
-}
 
 function pickTotal(r: AniListSearchResult) {
   if (r.type === "ANIME") return r.episodes;
@@ -72,12 +60,12 @@ function pickTotal(r: AniListSearchResult) {
 // ─── Sub-components ───────────────────────────────────────────────────────────
 function ResultCard({
   result,
-  adding,
+  addingId,
   added,
   onAdd,
 }: {
   result: AniListSearchResult;
-  adding: boolean;
+  addingId: number | null;
   added: boolean;
   onAdd: (result: AniListSearchResult) => void;
 }) {
@@ -93,13 +81,13 @@ function ResultCard({
       className={cn(
         "group grid w-full min-w-0 grid-cols-[3.5rem_minmax(0,1fr)_2rem] items-center gap-3 rounded-lg border p-3 text-left transition-all duration-200",
         "cursor-pointer hover:border-primary/40 hover:bg-primary/5",
+        addingId !== null && addingId !== result.id && "cursor-wait opacity-50",
         added && "border-status-completed/40 bg-status-completed/5",
       )}
-      disabled={adding || added}
-      onClick={() => !adding && !added && onAdd(result)}
+      disabled={addingId !== null || added}
+      onClick={() => onAdd(result)}
       aria-label={added ? `${title} added` : `Add ${title}`}
     >
-      {/* Cover */}
       <div className="relative size-14 shrink-0 overflow-hidden rounded-lg border bg-muted">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -119,7 +107,6 @@ function ResultCard({
         )}
       </div>
 
-      {/* Info */}
       <div className="min-w-0 overflow-hidden">
         <p className="line-clamp-2 min-w-0 overflow-hidden text-sm font-medium leading-tight [overflow-wrap:anywhere]">
           {title}
@@ -146,13 +133,12 @@ function ResultCard({
         </div>
       </div>
 
-      {/* Action */}
       <div className="size-8 justify-self-end">
         {added ? (
           <div className="flex size-8 items-center justify-center rounded-full bg-status-completed/20 text-status-completed">
             <Check className="size-4" />
           </div>
-        ) : adding ? (
+        ) : addingId === result.id ? (
           <div className="flex size-8 items-center justify-center">
             <Loader2 className="size-4 animate-spin text-muted-foreground" />
           </div>
@@ -180,7 +166,7 @@ function SearchResultSkeleton() {
   );
 }
 
-// ─── Inner content (remounted fresh on each open via key) ─────────────────────
+// ─── Inner content ─────────────────────
 function ModalContent({
   defaultType,
   onClose,
@@ -217,26 +203,33 @@ function ModalContent({
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Fetch existing item if prefills are provided
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const [lookupAttempt, setLookupAttempt] = useState(0);
   useEffect(() => {
-    if (typeof prefillAnilistId === "number") {
-      const loadExisting = async () => {
-        const { getMediaByAnilistId } = await import("@/actions/media");
-        const res = await getMediaByAnilistId(prefillAnilistId);
-        if (res.success && res.data) {
-          setExistingItem(res.data);
-          setStatus(res.data.status);
-          setProgress(res.data.progress);
-          setRewatchCount(res.data.rewatchCount);
-          setRating(res.data.rating != null ? String(res.data.rating) : "");
-          setNotes(res.data.notes || "");
-        } else {
-          setExistingItem(null);
-        }
-      };
-      void loadExisting();
-    }
-  }, [prefillAnilistId]);
+    if (prefillAnilistId === undefined) return;
+    let cancelled = false;
+    const loadExisting = async () => {
+      await useMediaStore.getState().waitForProgress();
+      const res = await getMediaByAnilistId(prefillAnilistId);
+      if (cancelled) return;
+      if (!res.success) {
+        setLookupFailed(true);
+        return;
+      }
+      setExistingItem(res.data ?? null);
+      if (res.data) {
+        setStatus(res.data.status);
+        setProgress(res.data.progress);
+        setRewatchCount(res.data.rewatchCount);
+        setRating(res.data.rating != null ? String(res.data.rating) : "");
+        setNotes(res.data.notes || "");
+      }
+    };
+    void loadExisting().catch(() => {
+      if (!cancelled) setLookupFailed(true);
+    });
+    return () => { cancelled = true; };
+  }, [prefillAnilistId, lookupAttempt]);
 
   const requestIdRef = useRef(0);
 
@@ -249,23 +242,18 @@ function ModalContent({
   }, []);
 
   const runSearch = useCallback(async (term: string, type: TabType) => {
-    if (term.trim().length < 2) {
-      setResults([]);
-      setSearchError(null);
-      return;
-    }
     const requestId = ++requestIdRef.current;
     setSearching(true);
     setSearchError(null);
     setResults([]);
-    const res = await searchAniList(term, type, 12);
+    const res: Awaited<ReturnType<typeof searchAniList>> = await searchAniList(term, type, 12)
+      .catch(() => ({ success: false, error: "Search failed. Please try again." }));
     if (requestId !== requestIdRef.current) return;
     setSearching(false);
     if (res.success && res.data) {
       setResults(res.data);
     } else {
       setSearchError(res.error ?? "Search failed");
-      setResults([]);
     }
   }, []);
 
@@ -293,7 +281,11 @@ function ModalContent({
     setSearching(false);
   };
 
-  const total = existingItem?.total || prefillEpisodes || null;
+  const lookupId = existingItem?.type === "anime" && !existingItem.total && !prefillEpisodes
+    ? existingItem.anilistMediaId
+    : null;
+  const { airingInfo, isLoading: loadingTotal } = useMediaAiringInfo(lookupId ? [lookupId] : []);
+  const total = existingItem?.total || prefillEpisodes || (lookupId && airingInfo[lookupId]?.episodes) || null;
   const handleDirectStatusChange = (nextStatus: MediaStatus) => {
     if (nextStatus === "completed" && total != null) {
       setProgress(total);
@@ -303,13 +295,28 @@ function ModalContent({
     setStatus(nextStatus);
   };
 
-  // Handler for adding a search result
+  const addEntry = async (input: CreateMediaInput) => {
+    const res: Awaited<ReturnType<typeof createMedia>> = await createMedia(input).catch(() => ({
+      success: false,
+      error: "Could not confirm the entry was saved. Check your library and retry.",
+    }));
+    if (!res.success) {
+      toast.error(res.error ?? "Failed to add entry");
+      return false;
+    }
+    if (res.promptForRating && res.data) useMediaStore.getState().enqueueRating(res.data);
+    toast.success(`Added "${input.title}" to your list`);
+    void fetchMedia({ background: true });
+    void mutate("user-media-statuses");
+    return true;
+  };
+
   const handleAddFromResult = async (result: AniListSearchResult) => {
     if (addingId !== null || addedIds.has(result.id)) return;
     const title = pickTitle(result);
 
     setAddingId(result.id);
-    const res = await createMedia({
+    const added = await addEntry({
       title,
       type: result.type === "ANIME" ? "anime" : "manga",
       status: "plan",
@@ -319,17 +326,9 @@ function ModalContent({
     });
     setAddingId(null);
 
-    if (res.success) {
-      setAddedIds((prev) => new Set(prev).add(result.id));
-      toast.success(`Added "${title}" to your list`);
-      void fetchMedia({ background: true });
-      void mutate("user-media-statuses");
-    } else {
-      toast.error(res.error ?? "Failed to add entry");
-    }
+    if (added) setAddedIds((prev) => new Set(prev).add(result.id));
   };
 
-  // Handler for saving/adding in direct mode
   const handleSaveDirect = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -345,7 +344,6 @@ function ModalContent({
     }
 
     if (existingItem) {
-      // Editing existing local media
       const { editMedia } = useMediaStore.getState();
       const res = await editMedia({
         id: existingItem.id,
@@ -368,9 +366,8 @@ function ModalContent({
         toast.error(res.error || "Failed to update entry");
       }
     } else {
-      // Adding new media from explore card
       const title = prefillTitle ?? "Unknown";
-      const res = await createMedia({
+      const added = await addEntry({
         title,
         type: defaultType,
         status,
@@ -382,18 +379,10 @@ function ModalContent({
         anilistMediaId: prefillAnilistId,
       });
       setIsSubmitting(false);
-      if (res.success) {
-        toast.success(`Added "${title}" to your list`);
-        void fetchMedia({ background: true });
-        void mutate("user-media-statuses");
-        onClose();
-      } else {
-        toast.error(res.error || "Failed to add entry");
-      }
+      if (added) onClose();
     }
   };
 
-  // Handler for deleting in direct mode
   const handleDeleteDirect = async () => {
     if (existingItem && window.confirm(`Are you sure you want to delete "${existingItem.title}"?`)) {
       setIsSubmitting(true);
@@ -401,7 +390,8 @@ function ModalContent({
       const res = await removeMedia(existingItem.id);
       setIsSubmitting(false);
       if (res.success) {
-        toast.success(`Deleted "${existingItem.title}" successfully`);
+        if (res.warning) toast.warning(res.warning);
+        else toast.success(`Deleted "${existingItem.title}" successfully`);
         onClose();
       } else {
         toast.error(res.error || "Failed to delete entry");
@@ -411,7 +401,18 @@ function ModalContent({
 
   // ─── Render Direct Add/Edit Mode ───
   if (typeof prefillAnilistId === "number") {
-    if (existingItem === undefined) {
+    if (lookupFailed) {
+      return (
+        <div className="grid justify-items-center gap-3 p-8">
+          <DialogTitle>Could not load your library entry</DialogTitle>
+          <Button onClick={() => {
+            setLookupFailed(false);
+            setLookupAttempt((attempt) => attempt + 1);
+          }}>Try again</Button>
+        </div>
+      );
+    }
+    if (existingItem === undefined || loadingTotal) {
       return (
         <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-2">
           <Loader2 className="size-6 animate-spin text-primary" />
@@ -461,7 +462,6 @@ function ModalContent({
         )}
 
         <div className="mt-4 grid gap-4 px-4 sm:px-5">
-          {/* Status */}
           <div className="space-y-2">
             <Label htmlFor="add-status">Status</Label>
             <select
@@ -473,15 +473,14 @@ function ModalContent({
               disabled={isSubmitting}
               className="w-full rounded-md border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
             >
-              {STATUS_OPTIONS.map((s) => (
-                <option key={s.value} value={s.value}>{s.label}</option>
+              {STATUS_OPTIONS.map((value) => (
+                <option key={value} value={value}>{statusDisplayMap[value]}</option>
               ))}
             </select>
           </div>
 
-          {/* Progress */}
           <div className="space-y-2">
-            <Label>{progressLabel}</Label>
+            <Label htmlFor="add-progress">{progressLabel}</Label>
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
               <Input
                 id="add-progress"
@@ -496,8 +495,9 @@ function ModalContent({
               <span className="text-muted-foreground text-xs">/</span>
               <Input
                 id="add-total"
+                aria-label={`Total ${progressLabel.toLowerCase()}`}
                 type="number"
-                value={total ?? 0}
+                value={total ?? ""}
                 disabled
                 placeholder="?"
                 className="flex-1 text-xs bg-muted/50"
@@ -524,7 +524,6 @@ function ModalContent({
             </div>
           )}
 
-          {/* Rating */}
           <div className="space-y-2">
             <Label htmlFor="add-rating" className="flex items-center gap-1.5">
               <Star className="size-3.5 text-status-paused fill-status-paused" />
@@ -549,7 +548,6 @@ function ModalContent({
             </div>
           </div>
 
-          {/* Notes */}
           <div className="space-y-2">
             <Label htmlFor="add-notes">Notes</Label>
             <Textarea
@@ -634,7 +632,6 @@ function ModalContent({
         ))}
       </div>
 
-      {/* Search input */}
       <form className="px-4 pb-3 sm:px-5" onSubmit={handleSearch}>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -712,7 +709,7 @@ function ModalContent({
               <ResultCard
                 key={result.id}
                 result={result}
-                adding={addingId === result.id}
+                addingId={addingId}
                 added={addedIds.has(result.id)}
                 onAdd={handleAddFromResult}
               />
@@ -750,9 +747,8 @@ export function AddMediaModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100dvh-1rem)] gap-0 overflow-hidden p-0 sm:max-w-[540px]">
-        {/* key=String(open) remounts ModalContent fresh every time modal opens, giving us clean state without setState-in-effect */}
         <ModalContent
-          key={String(open)}
+          key={prefillAnilistId}
           defaultType={defaultType}
           onClose={() => onOpenChange(false)}
           prefillAnilistId={prefillAnilistId}

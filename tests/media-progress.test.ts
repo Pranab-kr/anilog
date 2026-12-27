@@ -1,17 +1,21 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { updateMedia, updateMediaProgress, type MediaItem } from "@/actions/media";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMedia, updateMedia, updateMediaProgress, type MediaItem } from "@/actions/media";
 import { useMediaStore } from "@/store/media-store";
 
-const { read, write } = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn() }));
+const { read, write, insert } = vi.hoisted(() => ({
+  read: vi.fn(), write: vi.fn(), insert: vi.fn(),
+}));
 
 vi.mock("@/lib/auth-session", () => ({ getCurrentUser: () => ({ id: "user" }) }));
 vi.mock("@/lib/db", () => ({
   db: {
     select: () => ({ from: () => ({ where: read }) }),
     update: () => ({ set: write }),
+    insert: () => ({ values: insert }),
   },
 }));
 vi.mock("@/lib/inngest/client", () => ({ sendInngestEvent: () => ({ ok: true }) }));
+vi.mock("@/lib/anilist/connection", () => ({ linkedUserId: () => null }));
 vi.mock("@/lib/anilist/client", () => ({ anilistFetch: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
@@ -49,36 +53,59 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 describe("episode completion", () => {
+  it("completes and prompts for a new Watching anime at 13/13", async () => {
+    read.mockReturnValueOnce([]);
+    insert.mockImplementation((row: Partial<MediaItem>) => ({
+      returning: () => [{ ...row, id }],
+    }));
+    const result = await createMedia({
+      title: "New anime", type: "anime", status: "watching", progress: 13, total: 13,
+    });
+    expect(result).toMatchObject({
+      success: true, promptForRating: true, data: { status: "completed", progress: 13 },
+    });
+  });
+
+  it("preserves progress entered after selecting a rewatch", async () => {
+    entry.status = "completed";
+    entry.total = 12;
+    const result = await updateMedia({ id, status: "rewatching", progress: 3 });
+    expect(result).toMatchObject({
+      success: true, data: { status: "rewatching", progress: 3, rewatchCount: 0 },
+    });
+  });
+
+  it("reopens an entry when progress falls below the total", async () => {
+    entry.status = "completed";
+    entry.total = 12;
+    await useMediaStore.getState().updateProgress(id, -1);
+    expect(entry).toMatchObject({ status: "watching", progress: 11 });
+  });
+
   it("immediately saves 13/13 and prompts when only AniList knows the total", async () => {
     await useMediaStore.getState().updateProgress(id, 1, 13);
     expect(entry).toMatchObject({ progress: 13, total: 13, status: "completed" });
-    expect(useMediaStore.getState().ratingItem).toEqual(entry);
+    expect(useMediaStore.getState().ratingQueue).toEqual([entry]);
   });
 
-  it("prefers the saved total and cancels an earlier delayed increment", async () => {
-    vi.useFakeTimers();
+  it("saves each acknowledged increment immediately and prefers the saved total", async () => {
     entry.total = 14;
     const { updateProgress } = useMediaStore.getState();
     await updateProgress(id, 1, 13);
-    expect(write).not.toHaveBeenCalled();
-    expect(useMediaStore.getState().ratingItem).toBeNull();
+    expect(entry).toMatchObject({ progress: 13, total: 14, status: "watching" });
+    expect(useMediaStore.getState().ratingQueue).toEqual([]);
     await updateProgress(id, 1, 13);
-    await vi.runAllTimersAsync();
-    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledTimes(2);
     expect(entry).toMatchObject({ progress: 14, total: 14, status: "completed" });
-    expect(useMediaStore.getState().ratingItem).toEqual(entry);
+    expect(useMediaStore.getState().ratingQueue).toEqual([entry]);
   });
 
   it("can finish a stuck 13/13 rewatch exactly once", async () => {
     entry.progress = 13;
     entry.status = "rewatching";
     await useMediaStore.getState().updateProgress(id, 0, 13);
-    expect(useMediaStore.getState().ratingItem).toEqual(entry);
+    expect(useMediaStore.getState().ratingQueue).toEqual([entry]);
     const retry = await updateMediaProgress(id, 13);
     expect(retry.promptForRating).toBe(false);
     expect(entry).toMatchObject({ status: "completed", rewatchCount: 1 });
@@ -89,15 +116,15 @@ describe("episode completion", () => {
     const result = await useMediaStore.getState().updateProgress(id, 1, 13);
     expect(result.success).toBe(false);
     expect(write).not.toHaveBeenCalled();
-    expect(useMediaStore.getState().ratingItem).toBeNull();
+    expect(useMediaStore.getState().ratingQueue).toEqual([]);
   });
 
   it("keeps unknown totals open and ignores episode hints for manga", async () => {
-    await updateMediaProgress(id, 13);
-    expect(entry).toMatchObject({ status: "watching", total: null });
+    expect((await updateMediaProgress(id, 13)).success).toBe(true);
+    expect(entry).toMatchObject({ progress: 13, status: "watching", total: null });
     entry.type = "manga";
-    await updateMediaProgress(id, 14, 14);
-    expect(entry).toMatchObject({ status: "watching", total: null });
+    expect((await updateMediaProgress(id, 14, 14)).success).toBe(true);
+    expect(entry).toMatchObject({ progress: 14, status: "watching", total: null });
     entry.total = 15;
     const result = await updateMediaProgress(id, 15);
     expect(entry.status).toBe("completed");
@@ -105,13 +132,13 @@ describe("episode completion", () => {
   });
 
   it("prompts after editing progress to the final episode and stays closed on rating save", async () => {
-    const { editMedia, setRatingItem } = useMediaStore.getState();
+    const { editMedia, dismissRating } = useMediaStore.getState();
     await editMedia({ id, progress: 13, total: 13, status: "watching" });
     expect(entry.status).toBe("completed");
-    expect(useMediaStore.getState().ratingItem).toEqual(entry);
-    setRatingItem(null);
+    expect(useMediaStore.getState().ratingQueue).toEqual([entry]);
+    dismissRating(id);
     await editMedia({ id, rating: 9.5 });
-    expect(useMediaStore.getState().ratingItem).toBeNull();
+    expect(useMediaStore.getState().ratingQueue).toEqual([]);
     expect(entry).toMatchObject({ status: "completed", rating: 9.5 });
   });
 

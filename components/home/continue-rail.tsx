@@ -4,8 +4,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { mutate } from "swr";
-import { updateMediaProgress, type MediaItem } from "@/actions/media";
+import type { MediaItem } from "@/actions/media";
 import { RailScroller } from "@/components/home/rail-scroller";
 import { SectionHeader } from "@/components/section-header";
 import { useMediaStore } from "@/store/media-store";
@@ -13,12 +12,11 @@ import { useMediaAiringInfo } from "@/hooks/use-media-airing-info";
 import { progressTotal } from "@/lib/media-progress";
 import { cn } from "@/lib/utils";
 
-/** The user's own in-progress entries. */
 export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
   const [items, setItems] = useState<MediaItem[]>(initialItems);
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<string[]>([]);
 
-  const { airingInfo } = useMediaAiringInfo(
+  const { airingInfo, isLoading: loadingAiringInfo } = useMediaAiringInfo(
     items.flatMap((item) =>
       !item.total && item.anilistMediaId ? [item.anilistMediaId] : [],
     ),
@@ -31,38 +29,25 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
   if (items.length === 0) return null;
 
   const handleIncrement = async (item: MediaItem, total: number | null) => {
-    if (pendingId) return;
-    const nextProgress = item.progress === total ? total : item.progress + 1;
-    if (total !== null && nextProgress > total) return;
-
-    const previousItems = items;
-    setPendingId(item.id);
+    if (pendingIds.includes(item.id)) return;
+    setPendingIds((ids) => [...ids, item.id]);
+    const delta = item.progress === total ? 0 : 1;
     setItems((current) =>
       current.map((entry) =>
-        entry.id === item.id ? { ...entry, progress: nextProgress } : entry,
+        entry.id === item.id ? { ...entry, progress: item.progress + delta } : entry,
       ),
     );
 
-    const result = await updateMediaProgress(item.id, nextProgress, total ?? undefined);
-    setPendingId(null);
+    const result = await useMediaStore.getState().updateProgress(item, delta, total ?? undefined);
+    setPendingIds((ids) => ids.filter((id) => id !== item.id));
+    if (!result.success) toast.error(result.error ?? "Failed to update progress");
 
-    if (!result.success) {
-      setItems(previousItems);
-      if (result.error) toast.error(result.error);
-      return;
-    }
-
-    const saved = result.data;
-    if (saved) {
-      setItems((current) =>
-        saved.status === "completed"
-          ? current.filter((entry) => entry.id !== item.id)
-          : current.map((entry) => (entry.id === item.id ? saved : entry)),
-      );
-      if (result.promptForRating) useMediaStore.getState().setRatingItem(saved);
-    }
-    useMediaStore.getState().markStale();
-    void mutate("user-media-statuses");
+    const saved = result.data ?? item;
+    setItems((current) =>
+      saved.status === "completed"
+        ? current.filter((entry) => entry.id !== item.id)
+        : current.map((entry) => (entry.id === item.id ? saved : entry)),
+    );
   };
 
   return (
@@ -81,7 +66,8 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
           );
           const pct = total ? Math.min(100, (item.progress / total) * 100) : 0;
           const atEnd = item.progress === total;
-          const isPending = pendingId === item.id;
+          const isPending = pendingIds.includes(item.id);
+          const loadingTotal = loadingAiringInfo && !item.total && item.anilistMediaId !== null;
 
           return (
             <div
@@ -105,7 +91,6 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
                   </div>
                 )}
 
-                {/* A scrim under the caption rather than a pill around it. */}
                 <div
                   aria-hidden="true"
                   className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 via-black/45 to-transparent"
@@ -122,7 +107,6 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
                     </span>
                   </div>
 
-                  {/* White-on-scrim progress track over artwork. */}
                   <div className="h-1 w-full overflow-hidden rounded-full bg-white/25">
                     <div
                       className="h-full w-full origin-left bg-primary shadow-[0_0_6px_-1px_var(--primary)] transition-transform duration-200 ease-[var(--ease-out-soft)] motion-reduce:transition-none"
@@ -131,12 +115,11 @@ export function ContinueRail({ items: initialItems }: { items: MediaItem[] }) {
                   </div>
                 </div>
 
-                {/* Log an episode without leaving home. */}
                 <button
                   type="button"
                   aria-label={atEnd ? `Mark ${item.title} completed` : `Add one to ${item.title}`}
                   title={atEnd ? "Mark completed" : "Add one to progress"}
-                  disabled={isPending || (total !== null && item.progress > total)}
+                  disabled={isPending || loadingTotal || (total !== null && item.progress > total)}
                   onClick={() => handleIncrement(item, total)}
                   className={cn(
                     "focus-ring-inset absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-black/70 text-white shadow-md transition-[opacity,scale,background-color] duration-200 ease-[var(--ease-out-soft)]",

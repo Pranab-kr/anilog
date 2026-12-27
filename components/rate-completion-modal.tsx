@@ -84,6 +84,7 @@ function RatingForm({
         <div className="flex items-center gap-2">
           <Input
             type="number"
+            aria-label="Numeric rating"
             min={0}
             max={10}
             step={0.5}

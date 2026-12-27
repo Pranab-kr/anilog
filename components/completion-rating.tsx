@@ -13,8 +13,8 @@ const LazyRateCompletionModal = dynamic(
 
 // The completed card may disappear from a filtered list or the home rail.
 export function CompletionRating() {
-  const item = useMediaStore((state) => state.ratingItem)
-  const setRatingItem = useMediaStore((state) => state.setRatingItem)
+  const item = useMediaStore((state) => state.ratingQueue[0])
+  const dismissRating = useMediaStore((state) => state.dismissRating)
   if (!item) return null
 
   return (
@@ -23,7 +23,7 @@ export function CompletionRating() {
       item={item}
       open
       onOpenChange={(open) => {
-        if (!open) setRatingItem(null)
+        if (!open) dismissRating(item.id)
       }}
     />
   )
