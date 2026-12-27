@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import { authClient, navigateAfterAuth } from "@/lib/auth-client";
+import { authClient } from "@/lib/auth-client";
+import { navigateAfterAuth } from "@/lib/session-navigation";
 
 export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const [email, setEmail] = useState("");

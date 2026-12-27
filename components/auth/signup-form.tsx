@@ -11,7 +11,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { authClient, navigateAfterAuth } from "@/lib/auth-client";
+import { authClient } from "@/lib/auth-client";
+import { navigateAfterAuth } from "@/lib/session-navigation";
 import { SignupData, signupSchema } from "@/validation/auth/signup.validation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";

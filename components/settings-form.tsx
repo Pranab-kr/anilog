@@ -16,7 +16,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { mutate } from "swr";
-import { authClient, navigateAfterAuth } from "@/lib/auth-client";
+import { authClient } from "@/lib/auth-client";
+import { navigateAfterAuth } from "@/lib/session-navigation";
 import {
 	type ImportJob,
 	importPublicAniListList,
