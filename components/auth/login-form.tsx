@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import {
-  AuthDivider,
   AuthError,
   AuthHeading,
   AuthSwitch,
@@ -14,10 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import { authClient } from "@/lib/auth-client";
+import { authClient, navigateAfterAuth } from "@/lib/auth-client";
 
-export function LoginForm() {
-  const router = useRouter();
+export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -40,28 +37,10 @@ export function LoginForm() {
         return;
       }
 
-      router.push("/");
-      router.refresh();
+      navigateAfterAuth("/");
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : "An error occurred during login",
-      );
-      setLoading(false);
-    }
-  };
-
-  const handleGoogleLogin = async () => {
-    setError("");
-    setLoading(true);
-
-    try {
-      await authClient.signIn.social({
-        provider: "google",
-        callbackURL: "/",
-      });
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Failed to sign in with Google",
       );
       setLoading(false);
     }
@@ -77,14 +56,13 @@ export function LoginForm() {
 
         <AuthError message={error} />
 
-        <GoogleButton
-          onClick={handleGoogleLogin}
-          loading={loading}
-          disabled={loading}
-          label="Continue with Google"
-        />
-
-        <AuthDivider />
+        {googleEnabled && (
+          <GoogleButton
+            setError={setError}
+            setLoading={setLoading}
+            disabled={loading}
+          />
+        )}
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-2">

@@ -1,22 +1,9 @@
-import { SignupForm } from "@/components/auth/signup-form";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { SignupForm } from "@/components/auth/signup-form";
+import { googleEnabled } from "@/lib/auth";
+import { getOptionalUser } from "@/lib/auth-session";
 
-const SignupPage = async () => {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (session) {
-    redirect("/");
-  }
-
-  return (
-    <>
-      <SignupForm />
-    </>
-  );
-};
-
-export default SignupPage;
+export default async function SignupPage() {
+  if (await getOptionalUser()) redirect("/");
+  return <SignupForm googleEnabled={googleEnabled} />;
+}

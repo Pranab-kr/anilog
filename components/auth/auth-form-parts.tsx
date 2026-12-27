@@ -4,9 +4,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-
-/** The chrome both auth forms share. */
+import { authClient } from "@/lib/auth-client";
 
 export function AuthHeading({
   title,
@@ -69,31 +67,50 @@ function GoogleIcon() {
 }
 
 export function GoogleButton({
-  onClick,
-  loading,
+  setError,
+  setLoading,
   disabled,
-  label,
 }: {
-  onClick: () => void;
-  loading: boolean;
+  setError: (message: string) => void;
+  setLoading: (loading: boolean) => void;
   disabled: boolean;
-  label: string;
 }) {
+  const signIn = async () => {
+    setError("");
+    setLoading(true);
+    try {
+      const { data, error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/",
+      });
+      if (error || !data?.url) {
+        setError(error?.message || "Could not start Google sign-in.");
+      }
+    } catch {
+      setError("Could not reach Google sign-in. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <Button
-      type="button"
-      variant="outline"
-      className="h-10 w-full gap-2"
-      onClick={onClick}
-      disabled={disabled}
-    >
-      {loading ? <Spinner className="size-4" /> : <GoogleIcon />}
-      {label}
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        className="h-10 w-full gap-2"
+        onClick={signIn}
+        disabled={disabled}
+      >
+        <GoogleIcon />
+        Continue with Google
+      </Button>
+      <AuthDivider />
+    </>
   );
 }
 
-export function AuthDivider() {
+function AuthDivider() {
   return (
     <div className="flex items-center gap-3">
       <span className="h-px flex-1 bg-border" />

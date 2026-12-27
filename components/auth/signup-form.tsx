@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import {
-  AuthDivider,
   AuthError,
   AuthHeading,
   AuthSwitch,
@@ -13,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { authClient } from "@/lib/auth-client";
+import { authClient, navigateAfterAuth } from "@/lib/auth-client";
 import { SignupData, signupSchema } from "@/validation/auth/signup.validation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -24,8 +22,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 
-export function SignupForm() {
-  const router = useRouter();
+export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
   const [error, setError] = useState("");
   const [socialLoading, setSocialLoading] = useState(false);
 
@@ -58,29 +55,11 @@ export function SignupForm() {
         return;
       }
 
-      router.push("/");
-      router.refresh();
+      navigateAfterAuth("/");
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : "An error occurred during signup",
       );
-    }
-  };
-
-  const handleGoogleSignup = async () => {
-    setError("");
-    setSocialLoading(true);
-
-    try {
-      await authClient.signIn.social({
-        provider: "google",
-        callbackURL: "/",
-      });
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Failed to sign up with Google",
-      );
-      setSocialLoading(false);
     }
   };
 
@@ -94,14 +73,13 @@ export function SignupForm() {
 
         <AuthError message={error} />
 
-        <GoogleButton
-          onClick={handleGoogleSignup}
-          loading={socialLoading}
-          disabled={isSubmitting || socialLoading}
-          label="Continue with Google"
-        />
-
-        <AuthDivider />
+        {googleEnabled && (
+          <GoogleButton
+            setError={setError}
+            setLoading={setSocialLoading}
+            disabled={isSubmitting || socialLoading}
+          />
+        )}
 
         <form onSubmit={handleSubmit(onSubmit)}>
           <FieldGroup>

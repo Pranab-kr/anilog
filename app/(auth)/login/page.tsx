@@ -1,16 +1,9 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { LoginForm } from "@/components/auth/login-form";
+import { googleEnabled } from "@/lib/auth";
+import { getOptionalUser } from "@/lib/auth-session";
 
 export default async function LoginPage() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (session) {
-    redirect("/");
-  }
-
-  return <LoginForm />;
+  if (await getOptionalUser()) redirect("/");
+  return <LoginForm googleEnabled={googleEnabled} />;
 }
