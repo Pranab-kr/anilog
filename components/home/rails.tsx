@@ -29,12 +29,6 @@ export function seasonLabel(season: Season, year: number) {
   return `${season.charAt(0)}${season.slice(1).toLowerCase()} ${year}`;
 }
 
-const exploreHref = (section: string, sort?: string) => {
-  const params = new URLSearchParams({ section });
-  if (sort) params.set("sort", sort);
-  return `/explore?${params.toString()}`;
-};
-
 /** Renders a rail from a settled action result, or nothing if it failed/empty. */
 function renderRail(
   {
@@ -44,23 +38,25 @@ function renderRail(
   }: { eyebrow: string; title: string; meta?: string },
   result: { data?: ExploreMediaItem[] },
   section: string,
-  sort?: string,
+  { sort, year, label }: { sort?: string; year?: number; label?: string } = {},
 ) {
+  const params = new URLSearchParams({ section });
+  if (sort) params.set("sort", sort);
+  if (year) params.set("year", String(year));
   return (
     <MediaRail
       eyebrow={eyebrow}
       title={title}
       meta={meta}
       items={result.data ?? []}
-      seeAllHref={exploreHref(section, sort)}
+      seeAllHref={`/explore?${params.toString()}`}
+      seeAllLabel={label}
     />
   );
 }
 
-/** How many trending titles the hero cycles through. */
 const SPOTLIGHT_COUNT = 10;
 
-/** The page's opening beat. */
 export async function SpotlightSection() {
   const result = await getTrendingMedia("ANIME", 1, 20);
   const all = result.data ?? [];
@@ -80,6 +76,7 @@ export async function AiringSoonRail() {
     { eyebrow: "Schedule", title: "Airing soon", meta: "Next 48 hours" },
     await getAiringSoon(48, 20),
     "anime-airing",
+    { label: "All airing" },
   );
 }
 
@@ -99,6 +96,7 @@ export async function ThisSeasonRail({
     },
     result,
     `anime-${season.toLowerCase()}`,
+    { year },
   );
 }
 
@@ -118,6 +116,7 @@ export async function NextSeasonRail({
     },
     result,
     `anime-${season.toLowerCase()}`,
+    { year },
   );
 }
 
@@ -127,7 +126,7 @@ export async function TrendingAnimeRail() {
     { eyebrow: "Anime", title: "Trending now" },
     result,
     "anime-popular",
-    "TRENDING_DESC",
+    { sort: "TRENDING_DESC" },
   );
 }
 
@@ -137,7 +136,7 @@ export async function TrendingMangaRail() {
     { eyebrow: "Manga", title: "Trending now" },
     result,
     "manga-popular",
-    "TRENDING_DESC",
+    { sort: "TRENDING_DESC" },
   );
 }
 
@@ -147,6 +146,7 @@ export async function NewAnimeRail() {
     { eyebrow: "Anime", title: "Newly added" },
     result,
     "anime-upcoming",
+    { label: "Upcoming" },
   );
 }
 
@@ -156,5 +156,6 @@ export async function NewMangaRail() {
     { eyebrow: "Manga", title: "Newly added" },
     result,
     "manga-upcoming",
+    { label: "Upcoming" },
   );
 }

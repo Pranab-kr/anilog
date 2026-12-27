@@ -6,12 +6,10 @@ import { AppShell } from "@/components/app-shell";
 export default function ExploreLoading() {
   return (
     <AppShell>
-      {/* Header skeleton */}
       <div className="sticky top-0 z-50 h-14 w-full border-b bg-app-shell/80 backdrop-blur-md" />
 
       <div className="container mx-auto px-3 py-6 pb-10 sm:px-4 sm:py-8">
         <div className="flex gap-6">
-          {/* Sidebar skeleton (desktop) */}
           <div className="hidden w-52 shrink-0 flex-col gap-2 lg:flex">
             {Array.from({ length: 16 }).map((_, i) => (
               <Skeleton

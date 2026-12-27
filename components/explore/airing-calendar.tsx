@@ -21,20 +21,13 @@ import { Button } from "@/components/ui/button";
 import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
 import { SectionHeader } from "@/components/section-header";
 import { useUserMediaStatuses } from "@/hooks/use-user-media-statuses";
+import { AiringCountdown } from "./airing-countdown";
 import { statusDisplayMap } from "@/store/media-store";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function formatTime(unixSecs: number): string {
   return format(new Date(unixSecs * 1000), "HH:mm");
-}
-
-function formatTimeUntil(seconds: number): string {
-  if (seconds < 0) return "aired";
-  const hours = Math.floor(seconds / 3600);
-  const days = Math.floor(hours / 24);
-  if (days > 0) return `${days}d ${hours % 24}h`;
-  return `${hours}h ${Math.floor((seconds % 3600) / 60)}m`;
 }
 
 export function AiringCalendar() {
@@ -55,9 +48,9 @@ export function AiringCalendar() {
     [weekStart],
   );
 
-  // Add small buffer (1 h) around the week boundaries to avoid TZ edge cases
-  const start = Math.floor(weekStart.getTime() / 1000) - 3600;
-  const end = Math.floor(addDays(weekStart, 7).getTime() / 1000) + 3600;
+  // Adding calendar days keeps both bounds at local midnight across DST changes.
+  const start = Math.floor(weekStart.getTime() / 1000);
+  const end = Math.floor(addDays(weekStart, 7).getTime() / 1000);
 
   const {
     data: scheduleData,
@@ -75,7 +68,6 @@ export function AiringCalendar() {
     },
     {
       dedupingInterval: 5 * 60 * 1000,
-      revalidateOnFocus: false,
     },
   );
 
@@ -103,7 +95,6 @@ export function AiringCalendar() {
 
   return (
     <div className="space-y-5">
-      {/* Header — week navigation */}
       <SectionHeader
         eyebrow="Anime"
         title="Calendar"
@@ -134,7 +125,6 @@ export function AiringCalendar() {
         }
       />
 
-      {/* Day selector tabs */}
       <div className="flex gap-1">
         {DAYS.map((day, i) => {
           const date = days[i];
@@ -186,7 +176,6 @@ export function AiringCalendar() {
         })}
       </div>
 
-      {/* Schedule */}
       {isLoading ? (
         <div className="flex items-center justify-center h-56">
           <div className="flex flex-col items-center gap-3">
@@ -216,21 +205,14 @@ export function AiringCalendar() {
             return (
               <div
                 key={item.id}
-                role="button"
-                tabIndex={0}
-                aria-label={`${userStatus ? "Edit" : "Add"} ${title}`}
-                onClick={() => setSelectedItem(item)}
-                onKeyDown={(event) => {
-                  if (
-                    event.target === event.currentTarget &&
-                    (event.key === "Enter" || event.key === " ")
-                  ) {
-                    event.preventDefault();
-                    setSelectedItem(item);
-                  }
-                }}
                 className="focus-ring-inset group relative cursor-pointer overflow-hidden rounded-xl bg-card shadow-rest transition-[box-shadow,scale] duration-200 ease-[var(--ease-out-soft)] hover:z-10 hover:shadow-lift focus-visible:shadow-lift focus-within:shadow-lift active:scale-[0.985] motion-reduce:active:scale-100"
               >
+                <button
+                  type="button"
+                  aria-label={`${userStatus ? "Edit" : "Add"} ${title}`}
+                  onClick={() => setSelectedItem(item)}
+                  className="focus-ring-inset absolute inset-0 z-20 rounded-xl"
+                />
                 <div className="relative aspect-[2/3] w-full overflow-hidden bg-muted">
                   {item.media.coverImage.large ? (
                     <Image
@@ -248,22 +230,16 @@ export function AiringCalendar() {
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-                  <button
-                    type="button"
-                    aria-label={userStatus ? `Edit ${title}` : `Add ${title} to list`}
-                    title={userStatus ? "Edit entry" : "Add to list"}
-                    className="focus-ring-inset absolute right-1.5 top-1.5 z-10 flex size-8 items-center justify-center rounded-full bg-black/70 text-white shadow-md active:scale-90 md:hidden"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setSelectedItem(item);
-                    }}
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-1.5 top-1.5 z-10 flex size-8 items-center justify-center rounded-full bg-black/70 text-white shadow-md md:hidden"
                   >
                     {userStatus ? (
                       <Pencil className="size-3.5" />
                     ) : (
                       <ListPlus className="size-4" />
                     )}
-                  </button>
+                  </span>
                   <div className="absolute bottom-1.5 left-1.5 right-1.5 text-white">
                     <p className="text-[10px] font-semibold">Ep {item.episode}</p>
                     <p className="text-[10px] opacity-80">{formatTime(item.airingAt)}</p>
@@ -283,7 +259,7 @@ export function AiringCalendar() {
                     </p>
                   </div>
                   <p className="text-[10px] text-muted-foreground mt-0.5">
-                    {formatTimeUntil(item.timeUntilAiring)}
+                    <AiringCountdown airingAt={item.airingAt} />
                   </p>
                 </div>
               </div>
@@ -292,7 +268,6 @@ export function AiringCalendar() {
         </div>
       )}
 
-      {/* Quick-add/edit from calendar */}
       {selectedItem && (
         <LazyAddMediaModal
           open={!!selectedItem}

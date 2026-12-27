@@ -39,8 +39,6 @@ import {
   getUpcomingManga,
 } from "@/actions/explore";
 
-// Section definitions
-
 type SectionId =
   | "search"
   | "anime-top100"
@@ -68,7 +66,7 @@ interface NavSection {
 const NAV_SECTIONS: NavSection[] = [
   { id: "search", label: "Search", icon: <Search className="h-5 w-5" />, group: "search" },
 
-  { id: "anime-top100", label: "Top 100", icon: <Star className="h-5 w-5" />, group: "anime" },
+  { id: "anime-top100", label: "Top Anime", icon: <Star className="h-5 w-5" />, group: "anime" },
   { id: "anime-popular", label: "Top Popular", icon: <TrendingUp className="h-5 w-5" />, group: "anime" },
   { id: "anime-upcoming", label: "Upcoming", icon: <Clock className="h-5 w-5" />, group: "anime" },
   { id: "anime-airing", label: "Airing", icon: <Radio className="h-5 w-5" />, group: "anime" },
@@ -79,7 +77,7 @@ const NAV_SECTIONS: NavSection[] = [
   { id: "anime-movies", label: "Top Movies", icon: <Clapperboard className="h-5 w-5" />, group: "anime" },
   { id: "anime-calendar", label: "Calendar", icon: <Calendar className="h-5 w-5" />, group: "anime" },
 
-  { id: "manga-top100", label: "Top 100", icon: <Star className="h-5 w-5" />, group: "manga" },
+  { id: "manga-top100", label: "Top Manga", icon: <Star className="h-5 w-5" />, group: "manga" },
   { id: "manga-popular", label: "Top Popular", icon: <TrendingUp className="h-5 w-5" />, group: "manga" },
   { id: "manga-upcoming", label: "Upcoming", icon: <Clock className="h-5 w-5" />, group: "manga" },
   { id: "manga-publishing", label: "Publishing", icon: <Radio className="h-5 w-5" />, group: "manga" },
@@ -91,22 +89,10 @@ const fetchTopAnime = (page: number, perPage: number, sort?: ListSort) =>
   getTopMedia("ANIME", sort ?? "SCORE_DESC", page, perPage);
 const fetchPopularAnime = (page: number, perPage: number, sort?: ListSort) =>
   getTopMedia("ANIME", sort ?? "POPULARITY_DESC", page, perPage);
-const fetchUpcomingAnime = (page: number, perPage: number, sort?: ListSort) =>
-  getUpcomingAnime(page, perPage, sort);
-const fetchAiringAnime = (page: number, perPage: number, sort?: ListSort) =>
-  getAiringAnime(page, perPage, sort);
-const fetchTopMovies = (page: number, perPage: number, sort?: ListSort) =>
-  getTopMovies(page, perPage, sort);
 const fetchTopManga = (page: number, perPage: number, sort?: ListSort) =>
   getTopMedia("MANGA", sort ?? "SCORE_DESC", page, perPage);
 const fetchPopularManga = (page: number, perPage: number, sort?: ListSort) =>
   getTopMedia("MANGA", sort ?? "POPULARITY_DESC", page, perPage);
-const fetchUpcomingManga = (page: number, perPage: number, sort?: ListSort) =>
-  getUpcomingManga(page, perPage, sort);
-const fetchPublishingManga = (page: number, perPage: number, sort?: ListSort) =>
-  getPublishingManga(page, perPage, sort);
-
-// Main hub
 
 export function ExploreHub() {
   const searchParams = useSearchParams();
@@ -123,11 +109,10 @@ export function ExploreHub() {
   // null = mobile hub grid, anything else = content view
   const [active, setActive] = useState<SectionId | null>(initialSection);
   // Desktop always defaults to showing search if nothing is active
-  const desktopActive: SectionId = active ?? "search";
+  const contentSection: SectionId = active ?? "search";
 
-  /* ── Nav button (desktop sidebar) ── */
   function renderNavButton(section: NavSection) {
-    const isActive = desktopActive === section.id;
+    const isActive = contentSection === section.id;
 
     return (
       <button
@@ -150,7 +135,6 @@ export function ExploreHub() {
             transition={SPRING_MARKER}
           />
         )}
-        {/* A 2px bar on the leading edge, not just a tint. */}
         {isActive && (
           <motion.span
             layoutId="explore-navigation-bar"
@@ -172,11 +156,7 @@ export function ExploreHub() {
     );
   }
 
-  /* ── Mobile hub grid (mirrors mobile app's explore screen) ── */
   function renderMobileGrid() {
-    const animeItems = NAV_SECTIONS.filter((s) => s.group === "anime");
-    const mangaItems = NAV_SECTIONS.filter((s) => s.group === "manga");
-
     function renderGridButton(section: NavSection) {
       return (
         <button
@@ -187,7 +167,6 @@ export function ExploreHub() {
           className="focus-ring group flex items-center justify-between gap-2 rounded-xl bg-card px-3 py-3 text-left text-body font-medium shadow-rest transition-[box-shadow,scale] duration-150 ease-[var(--ease-out-soft)] hover:shadow-lift focus-visible:shadow-lift active:scale-[0.97] active:shadow-none motion-reduce:active:scale-100"
         >
           <span className="flex min-w-0 items-center gap-2.5">
-            {/* The icon gets its own tinted tile. */}
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15 [&_svg]:size-4">
               {section.icon}
             </span>
@@ -207,7 +186,6 @@ export function ExploreHub() {
 
     return (
       <div className="space-y-8">
-        {/* Search bar shortcut */}
         <button
           type="button"
           id="explore-search-shortcut"
@@ -218,59 +196,57 @@ export function ExploreHub() {
           <span>Anime, manga, and more…</span>
         </button>
 
-        {/* Anime section */}
         <div>
           {groupHeading(<Tv />, "Anime")}
           <div className="grid grid-cols-2 gap-2.5">
-            {animeItems.map(renderGridButton)}
+            {animeSections.map(renderGridButton)}
           </div>
         </div>
 
-        {/* Manga section */}
         <div>
           {groupHeading(<BookOpen />, "Manga")}
           <div className="grid grid-cols-2 gap-2.5">
-            {mangaItems.map(renderGridButton)}
+            {mangaSections.map(renderGridButton)}
           </div>
         </div>
       </div>
     );
   }
 
-  /* ── Content renderer ── */
   function renderContent(sectionId: SectionId) {
+    const initialYear = sectionId === initialSection ? Number(searchParams.get("year")) : undefined;
     switch (sectionId) {
       case "search":
         return <ExploreSearch />;
       case "anime-top100":
-        return <ListBrowser title="Top 100 Anime" fetchFn={fetchTopAnime} defaultSort="SCORE_DESC" />;
+        return <ListBrowser title="Top Anime" fetchFn={fetchTopAnime} defaultSort="SCORE_DESC" />;
       case "anime-popular":
         return (
           <ListBrowser
             title="Most Popular Anime"
             fetchFn={fetchPopularAnime}
             defaultSort="POPULARITY_DESC"
-            initialSort={initialSort}
+            initialSort={initialSection === sectionId ? initialSort : undefined}
           />
         );
       case "anime-upcoming":
-        return <ListBrowser title="Upcoming Anime" fetchFn={fetchUpcomingAnime} defaultSort="POPULARITY_DESC" />;
+        return <ListBrowser title="Upcoming Anime" fetchFn={getUpcomingAnime} defaultSort="POPULARITY_DESC" />;
       case "anime-airing":
-        return <ListBrowser title="Currently Airing" fetchFn={fetchAiringAnime} defaultSort="POPULARITY_DESC" />;
+        return <ListBrowser title="Currently Airing" fetchFn={getAiringAnime} defaultSort="POPULARITY_DESC" />;
       case "anime-spring":
-        return <SeasonBrowser key="spring" initialSeason="SPRING" />;
+        return <SeasonBrowser key="spring" initialYear={initialYear} initialSeason="SPRING" />;
       case "anime-summer":
-        return <SeasonBrowser key="summer" initialSeason="SUMMER" />;
+        return <SeasonBrowser key="summer" initialYear={initialYear} initialSeason="SUMMER" />;
       case "anime-fall":
-        return <SeasonBrowser key="fall" initialSeason="FALL" />;
+        return <SeasonBrowser key="fall" initialYear={initialYear} initialSeason="FALL" />;
       case "anime-winter":
-        return <SeasonBrowser key="winter" initialSeason="WINTER" />;
+        return <SeasonBrowser key="winter" initialYear={initialYear} initialSeason="WINTER" />;
       case "anime-movies":
-        return <ListBrowser title="Top Movies" fetchFn={fetchTopMovies} defaultSort="POPULARITY_DESC" />;
+        return <ListBrowser title="Top Movies" fetchFn={getTopMovies} defaultSort="POPULARITY_DESC" />;
       case "anime-calendar":
         return <AiringCalendar />;
       case "manga-top100":
-        return <ListBrowser title="Top 100 Manga" mediaType="manga" fetchFn={fetchTopManga} defaultSort="SCORE_DESC" />;
+        return <ListBrowser title="Top Manga" mediaType="manga" fetchFn={fetchTopManga} defaultSort="SCORE_DESC" />;
       case "manga-popular":
         return (
           <ListBrowser
@@ -278,27 +254,21 @@ export function ExploreHub() {
             mediaType="manga"
             fetchFn={fetchPopularManga}
             defaultSort="POPULARITY_DESC"
-            initialSort={initialSort}
+            initialSort={initialSection === sectionId ? initialSort : undefined}
           />
         );
       case "manga-upcoming":
-        return <ListBrowser title="Upcoming Manga" mediaType="manga" fetchFn={fetchUpcomingManga} defaultSort="POPULARITY_DESC" />;
+        return <ListBrowser title="Upcoming Manga" mediaType="manga" fetchFn={getUpcomingManga} defaultSort="POPULARITY_DESC" />;
       case "manga-publishing":
-        return <ListBrowser title="Currently Publishing" mediaType="manga" fetchFn={fetchPublishingManga} defaultSort="POPULARITY_DESC" />;
-      default:
-        return null;
+        return <ListBrowser title="Currently Publishing" mediaType="manga" fetchFn={getPublishingManga} defaultSort="POPULARITY_DESC" />;
     }
   }
 
   const animeSections = NAV_SECTIONS.filter((s) => s.group === "anime");
   const mangaSections = NAV_SECTIONS.filter((s) => s.group === "manga");
 
-  /* One content tree, not one per breakpoint. */
-  const contentSection = active ?? desktopActive;
-
   return (
     <div className="flex gap-8">
-      {/* ── Desktop sidebar ── */}
       <aside className="hidden w-52 shrink-0 flex-col lg:flex">
         <div className="sticky top-20 space-y-5">
           {renderNavButton(NAV_SECTIONS[0])}
@@ -321,7 +291,6 @@ export function ExploreHub() {
         </div>
       </aside>
 
-      {/* ── Main area ── */}
       <main className="flex-1 min-w-0">
         {/* Mobile-only hub grid, shown when no section is chosen. */}
         {active === null && (

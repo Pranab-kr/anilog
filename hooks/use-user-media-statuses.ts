@@ -11,7 +11,7 @@ export function useUserMediaStatuses() {
       if (res.success && res.data) {
         return res.data;
       }
-      return {} as Record<number, string>;
+      throw new Error(res.error ?? "Failed to load library statuses");
     }
   );
 

@@ -5,7 +5,7 @@ import type { ExploreMediaItem } from "@/actions/explore";
 import type { MediaStatus } from "@/actions/media";
 import { ExploreMediaCard } from "@/components/explore/explore-media-card";
 import { RailScroller } from "@/components/home/rail-scroller";
-import { LazyAddMediaModal } from "@/components/lazy-add-media-modal";
+import { CatalogEntryModal } from "@/components/explore/catalog-entry-modal";
 import { SectionHeader } from "@/components/section-header";
 import { useMobileBreakpoint } from "@/hooks/use-mobile";
 import { useUserMediaStatuses } from "@/hooks/use-user-media-statuses";
@@ -19,6 +19,7 @@ interface MediaRailProps {
   meta?: string;
   /** Explore URL the header's see-all links to. */
   seeAllHref?: string;
+  seeAllLabel?: string;
 }
 
 export function MediaRail({
@@ -27,6 +28,7 @@ export function MediaRail({
   eyebrow,
   meta,
   seeAllHref,
+  seeAllLabel,
 }: MediaRailProps) {
   const [selectedItem, setSelectedItem] = useState<ExploreMediaItem | null>(
     null,
@@ -43,6 +45,7 @@ export function MediaRail({
         title={title}
         meta={meta}
         seeAllHref={seeAllHref}
+        seeAllLabel={seeAllLabel}
       />
 
       <RailScroller label={title}>
@@ -58,27 +61,7 @@ export function MediaRail({
         ))}
       </RailScroller>
 
-      {selectedItem && (
-        <LazyAddMediaModal
-          open={!!selectedItem}
-          onOpenChange={(open) => {
-            if (!open) setSelectedItem(null);
-          }}
-          defaultType={selectedItem.type === "MANGA" ? "manga" : "anime"}
-          prefillAnilistId={selectedItem.id}
-          prefillTitle={
-            selectedItem.title.english ?? selectedItem.title.romaji ?? ""
-          }
-          prefillCover={
-            selectedItem.coverImage.extraLarge ??
-            selectedItem.coverImage.large ??
-            undefined
-          }
-          prefillEpisodes={
-            selectedItem.episodes ?? selectedItem.chapters ?? undefined
-          }
-        />
-      )}
+      <CatalogEntryModal item={selectedItem} onClose={() => setSelectedItem(null)} />
     </section>
   );
 }
