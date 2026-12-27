@@ -1,10 +1,7 @@
-"use client";
-
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeSelector } from "@/components/theme-selector";
 
-/** Landing header. */
 export function LandingHeader() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/98 md:bg-background/90 md:backdrop-blur-md">

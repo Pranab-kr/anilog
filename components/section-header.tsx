@@ -17,7 +17,6 @@ interface SectionHeaderProps {
   className?: string;
 }
 
-/** The header above every section and rail. */
 export function SectionHeader({
   eyebrow,
   title,
@@ -62,7 +61,6 @@ export function SectionHeader({
           <Link
             href={seeAllHref}
             aria-label={`${seeAllLabel} — ${title}`}
-            /* A labelled link rather than the bare arrow-in-a-circle this replaced. */
             className="focus-ring group ml-1 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-meta font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground"
           >
             <span className="hidden sm:inline">{seeAllLabel}</span>

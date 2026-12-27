@@ -9,7 +9,6 @@ const buttonVariants = cva(
     "rounded-md border border-transparent bg-clip-padding font-medium outline-none",
     /* An explicit property list, not transition-all. */
     "transition-[background-color,border-color,color,box-shadow,opacity,translate] duration-150 ease-[var(--ease-out-snap)]",
-    /* The press. */
     "active:translate-y-px",
     "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[2px]",
     "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 aria-invalid:ring-[2px]",
@@ -32,7 +31,6 @@ const buttonVariants = cva(
           "bg-destructive/10 hover:bg-destructive/20 focus-visible:ring-destructive/30 dark:focus-visible:ring-destructive/40 dark:bg-destructive/20 text-destructive focus-visible:border-destructive/40 dark:hover:bg-destructive/30",
         link: "text-primary underline-offset-4 hover:underline active:translate-y-0",
       },
-      /* Each size is bumped below the sm: breakpoint and steps back down above it, so phones clear the ~44px touch-target g. */
       size: {
         default:
           "h-9 sm:h-8 gap-1.5 px-3 sm:px-2.5 text-[0.8125rem] has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5",

@@ -7,7 +7,6 @@ export interface CoverTile {
   cover: string;
 }
 
-/** Tiles per row. */
 const ROW_TILES = 14;
 
 /** Narrows an explore result to just what a tile paints. */
@@ -52,7 +51,6 @@ function MarqueeRow({
               <div className="relative aspect-[2/3] w-24 overflow-hidden rounded-lg border border-border/60 bg-muted sm:w-32">
                 <Image
                   src={tile.cover}
-                  /* Empty alt, and the wall as a whole is aria-hidden. */
                   alt=""
                   fill
                   sizes="128px"

@@ -11,7 +11,7 @@ const sampleEntries: ExportEntry[] = [
     rating: 9.5,
     rewatchCount: 1,
     notes: '=CMD("calc") & "great" <show>',
-    anilistMediaId: 9253,
+    anilistMediaId: 12345,
     malId: 9253,
     startedAt: "2024-01-01",
     completedAt: "2024-01-15",

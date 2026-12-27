@@ -32,7 +32,6 @@ describe("AniList token encryption", () => {
     const enc2 = encryptAniListToken(raw);
 
     expect(enc1).toMatch(/^enc:v1:/);
-    expect(enc1).not.toBe(raw);
     expect(enc1).not.toBe(enc2);
     expect(decryptAniListToken(enc1)).toBe(raw);
     expect(decryptAniListToken(enc2)).toBe(raw);
@@ -45,7 +44,8 @@ describe("AniList token encryption", () => {
 
   it("rejects tampered ciphertext", () => {
     const enc = encryptAniListToken("secret-token");
-    const tampered = `${enc.slice(0, -2)}AA`;
+    const index = enc.lastIndexOf(":") + 1;
+    const tampered = enc.slice(0, index) + (enc[index] === "A" ? "B" : "A") + enc.slice(index + 1);
     expect(() => decryptAniListToken(tampered)).toThrow();
   });
 });

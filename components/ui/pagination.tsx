@@ -47,9 +47,10 @@ function PaginationLink({
   size = "icon",
   ...props
 }: PaginationLinkProps) {
+  const disabled = props["aria-disabled"] === true || props["aria-disabled"] === "true"
   return (
     <Button
-      /* The current page is filled, not outlined. */
+      disabled={disabled}
       variant={isActive ? "default" : "ghost"}
       size={size}
       className={cn(className)}
@@ -60,6 +61,9 @@ function PaginationLink({
           data-slot="pagination-link"
           data-active={isActive}
           {...props}
+          href={disabled ? undefined : props.href}
+          tabIndex={disabled ? -1 : props.tabIndex}
+          onClick={disabled ? undefined : props.onClick}
         />
       }
     />

@@ -1,7 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-/** Reusable skeleton shapes for media grids, home rails, and the home shell. */
 
 /** One explore/list card silhouette — 2:3 poster + 2 text lines. */
 export function MediaCardSkeleton() {
@@ -19,7 +18,6 @@ export function MediaCardSkeleton() {
   );
 }
 
-/** Responsive grid of card skeletons. */
 export function MediaCardGridSkeleton({
   count = 12,
   className,
@@ -36,7 +34,6 @@ export function MediaCardGridSkeleton({
   );
 }
 
-/** One library-list card silhouette. */
 export function MediaListCardSkeleton() {
   return (
     <div className="overflow-hidden rounded-xl bg-card/50 shadow-rest dark:bg-card/25">
@@ -51,7 +48,6 @@ export function MediaListCardSkeleton() {
           <div className="mt-auto space-y-2 pt-3 sm:mt-0 sm:space-y-1.5 sm:pt-0">
             <div className="flex items-end justify-between gap-2">
               <Skeleton className="h-4 w-12 sm:h-3" />
-              {/* The `+1` button is a 40px pill on phones, a 24px icon at sm+. */}
               <Skeleton className="h-10 w-14 shrink-0 rounded-full sm:size-6" />
             </div>
             <Skeleton className="h-1.5 w-full rounded-full" />
@@ -62,7 +58,6 @@ export function MediaListCardSkeleton() {
   );
 }
 
-/** Grid of library-list card skeletons. */
 export function MediaListGridSkeleton({ count = 6 }: { count?: number }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">

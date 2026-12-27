@@ -19,7 +19,7 @@ Built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Drizz
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24 (recommended for the test suite)
 - [Bun](https://bun.sh) (preferred — `bun.lock` is committed) or npm
 - A PostgreSQL database — [Neon](https://neon.tech) works out of the box
 
@@ -32,7 +32,11 @@ bun install
 cp .env.example .env
 ```
 
-Fill in `.env` (see [Environment variables](#environment-variables)), then run the migrations and start the dev server:
+Fill in `.env` (see [Environment variables](#environment-variables)). Leave optional credentials commented out until you have real values.
+
+**Upgrading a database still on migration 0001?** Check for existing rows in `media` before migrating. Migration 0002 requires an owner for every row. If rows exist, back up the database and verify the owner of each entry. On a staging copy, export those entries, migrate with an empty media table, then restore each entry with its verified `user_id`. Check counts and ownership before repeating on the live database.
+
+For a new database, migrate and start the dev server with
 
 ```bash
 bunx drizzle-kit migrate
@@ -49,7 +53,9 @@ AniList sync, deletions, and imports run through [Inngest](https://www.inngest.c
 bunx inngest-cli@latest dev
 ```
 
-It listens on port 8288 and discovers the app at `/api/inngest`. The rest of the app works without it — only the background steps will queue and not execute.
+It listens on port 8288 and discovers the app at `/api/inngest`. Local tracking works without the worker. Queued imports block clearing the library and disconnecting AniList until the worker finishes. A pending first sync needs to finish before the entry can be deleted remotely.
+
+When deploying this update, let existing AniList jobs finish first. Older events lack an account identifier. The new worker skips those writes to prevent syncing to the wrong account. Save the affected entry again to retry a skipped sync. Check AniList directly for skipped deletions.
 
 ## Environment variables
 
@@ -112,11 +118,10 @@ drizzle/     Generated SQL migrations
 | Background jobs | Inngest |
 | Cache | Upstash Redis (optional) |
 | UI | shadcn/ui (base-mira) + Base UI + Tailwind CSS v4 + Motion |
-| Scroll | Lenis |
 | Forms | React Hook Form + Zod |
 | State | Zustand + SWR |
 | Theming | next-themes |
 
 ## Deploying
 
-Any Node 20+ host works; the app is a standard `next build` / `next start`. On [Vercel](https://vercel.com/new), set the environment variables above, point Inngest at `https://<your-domain>/api/inngest`, and update the AniList redirect URI to match the deployed `BETTER_AUTH_URL`.
+Use Node.js 24 to run the standard `next build` / `next start`. On [Vercel](https://vercel.com/new), set the environment variables above, point Inngest at `https://<your-domain>/api/inngest`, and update the AniList redirect URI to match the deployed `BETTER_AUTH_URL`.

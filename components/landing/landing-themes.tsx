@@ -10,7 +10,6 @@ import {
 import { Reveal } from "@/components/landing/reveal";
 import { cn } from "@/lib/utils";
 
-/** id doubles as the CSS class each theme is defined under in globals.css, which is what lets a preview tile paint its. */
 /** Never resubscribes — "have we hydrated" changes exactly once, at hydration. */
 const noopSubscribe = () => () => {};
 
@@ -54,7 +53,6 @@ function ThemePreview() {
 export function LandingThemes() {
   const { theme, setTheme } = useTheme();
 
-  /* The active theme is only known on the client   the server has no idea which one this visitor picked, and next-theme. */
   const hydrated = useSyncExternalStore(
     noopSubscribe,
     () => true,
